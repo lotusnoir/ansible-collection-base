@@ -1,7 +1,9 @@
 ---
 - name: "Install rsyslog package"
   ansible.builtin.package:
-    name: rsyslog
+    name:
+      - rsyslog
+      - rsyslog-gnutls
     state: present
   become: true
   register: __pkg_result

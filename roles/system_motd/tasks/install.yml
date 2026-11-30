@@ -1,12 +1,4 @@
 ---
-- name: "Install requirements"
-  ansible.builtin.package:
-    name: "{{ motd_requirements }}"
-  register: __pkg_result
-  retries: 12
-  delay: 10
-  until: __pkg_result is success
-
 - name: "REDHAT | Include tasks"
   ansible.builtin.import_tasks: setup-ubuntu.yml
   when: ansible_facts.distribution == "Ubuntu"
