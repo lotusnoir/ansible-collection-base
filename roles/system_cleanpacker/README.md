@@ -38,7 +38,7 @@ See [variables](/defaults/main.yml) for more details.
           become_method: sudo
           gather_facts: true
           roles:
-            - role: ansible-system_cleanpacker
+            - role: ansible-system_cleanpacker or lotusnoir.base.system_cleanpacker
 
 ## License
 

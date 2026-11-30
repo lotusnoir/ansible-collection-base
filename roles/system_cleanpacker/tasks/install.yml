@@ -38,3 +38,8 @@
 - name: Import remove_rc_local.yml
   ansible.builtin.import_tasks: remove_rc_local.yml
   when: cleanpacker_remove_rc_local | bool
+
+- name: Set root account password maximum age
+  ansible.builtin.user:
+    name: root
+    password_expire_max: "{{ cleanpacker_change_root_max_age | default(365) }}"
