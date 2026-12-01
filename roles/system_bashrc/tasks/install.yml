@@ -55,3 +55,17 @@
       }}
   when: item.ansible_facts.getent_passwd[item.item] is not none
   tags: [bashrc]
+
+- name: Remove any pre-existing umask directives (except the correct one)
+  ansible.builtin.lineinfile:
+    path: "{{ bashrc_system_file }}"
+    regexp: '^\s*umask\s+(?!{{ bashrc_umask }}\s*$)\d+\s*$'
+    state: absent
+
+- name: Set the required umask value
+  ansible.builtin.lineinfile:
+    path: "{{ bashrc_system_file }}"
+    regexp: '^\s*umask\s+{{ bashrc_umask }}\s*$'
+    line: "umask {{ bashrc_umask }}"
+    insertafter: EOF
+    state: present

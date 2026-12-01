@@ -6,6 +6,7 @@
 bashrc_configure_skel: false
 bashrc_skel_file: "/etc/skel/.bashrc"
 bashrc_skel_config: ""
+bashrc_umask: "077"
 
 ##########################
 ### USERS
