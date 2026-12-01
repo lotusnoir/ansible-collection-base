@@ -2,33 +2,36 @@
 galaxy_info:
   author: lotusnoir
   role_name: apps_conntrack_textfile_exporter
-  description: "Deploy a script that collect all established connection to the server via conntrack."
+  description: "Deploys a script that collects established connections via conntrack (UDP and TCP, per source/destination IP and port, inbound and outbound) and exposes them as a Prometheus textfile metric (conntrack_connections_in/out), run continuously as a systemd service (Restart=always, no timer — the script itself is expected to loop). With default variables, this role installs conntrack, deploys the collection script and its systemd unit, and starts it immediately with Prometheus textfile output enabled."
   license: "Apache License, Version 2.0"
   min_ansible_version: "2.8"
 
   platforms:
     - name: "Ubuntu"
       versions:
-        - "focal"
         - "jammy"
         - "noble"
         - "resolute"
     - name: "Debian"
       versions:
-        - "buster"
-        - "bullseye"
         - "bookworm"
+        - "bullseye"
         - "trixie"
     - name: "Rocky"
       versions:
+        - "10"
         - "8"
         - "9"
-        - "10"
     - name: "OracleLinux"
       versions:
+        - "10"
         - "8"
         - "9"
+    - name: "RedHat"
+      versions:
         - "10"
+        - "8"
+        - "9"
 
   galaxy_tags:
     - metrics

@@ -2,14 +2,13 @@
 galaxy_info:
   author: lotusnoir
   role_name: apps_consul_agent
-  description: "Install and configure consul agent"
+  description: "Installs and configures a HashiCorp Consul agent, either from the official HashiCorp package repository (apt/dnf) or by downloading a release archive from source (GitHub releases, a specific host, or a local file), with systemd service management, HCL main config and optional JSON config.d service definitions. With default variables, this role installs the latest Consul release via the src method and starts a client agent bound to the hosts default IPv4 address."
   license: "Apache License, Version 2.0"
   min_ansible_version: "2.8"
 
   platforms:
     - name: "Ubuntu"
       versions:
-        - "focal"
         - "jammy"
         - "noble"
         - "resolute"
@@ -20,19 +19,19 @@ galaxy_info:
         - "trixie"
     - name: "Rocky"
       versions:
+        - "10"
         - "8"
         - "9"
-        - "10"
     - name: "OracleLinux"
       versions:
+        - "10"
         - "8"
         - "9"
-        - "10"
     - name: "RedHat"
       versions:
+        - "10"
         - "8"
         - "9"
-        - "10"
 
   galaxy_tags:
     - consul

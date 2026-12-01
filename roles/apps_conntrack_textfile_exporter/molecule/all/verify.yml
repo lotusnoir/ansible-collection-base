@@ -14,25 +14,18 @@
         - name: Check service is running
           ansible.builtin.assert:
             that:
-              - "ansible_facts.services['consul.service'].state == 'running'"
+              - "ansible_facts.services['conntrack_textfile_exporter.service'].state == 'running'"
 
-        - name: Check if service is runned by good user
-          ansible.builtin.command: "pgrep -u consul consul"
+        - name: "Check if service is runned by good user"
+          ansible.builtin.command: "pgrep -u root -f conntrack_textfile_exporter"
           register: process_check
+          retries: 10
+          delay: 2
+          until: process_check.rc == 0
           ignore_errors: true
           changed_when: false
 
         - name: Validate process running as correct user
           ansible.builtin.assert:
             that: process_check.rc == 0
-            fail_msg: "consul is not running as consul user"
-
-        - name: Collect ports as facts
-          community.general.listen_ports_facts:
-
-        - name: Check port is listening
-          ansible.builtin.assert:
-            that:
-              - "8500 in ansible_facts.tcp_listen | map(attribute='port')"
-              - "8600 in ansible_facts.tcp_listen | map(attribute='port')"
-              - "8301 in ansible_facts.tcp_listen | map(attribute='port')"
+            fail_msg: "conntrack_textfile_exporter is not running as root user"
