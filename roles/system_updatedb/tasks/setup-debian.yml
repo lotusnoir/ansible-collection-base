@@ -5,7 +5,6 @@
     name: "{{ updatedb_dependencies }}"
     state: "{{ apt_install_state | default('present') }}"
     update_cache: true
-    cache_valid_time: 3600
   register: __pkg_result
   retries: 3
   delay: 5
