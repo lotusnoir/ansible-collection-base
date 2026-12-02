@@ -3,6 +3,7 @@
   ansible.builtin.blockinfile:
     path: /etc/profile
     block: "{{ profile_main }}"
+    mode: "0640"
   when:
     - profile_main is defined
     - profile_main | length > 0
