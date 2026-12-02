@@ -1,0 +1,21 @@
+---
+- name: "Check if exist {{ pam_service }}"
+  ansible.builtin.stat:
+    path: "/etc/pam.d/{{ pam_service }}"
+  register: _pam_stat
+
+- name: "Slurp existing content of {{ pam_service }}"
+  ansible.builtin.slurp:
+    src: "/etc/pam.d/{{ pam_service }}"
+  register: _pam_raw
+  when: _pam_stat.stat.exists
+
+- name: "Parse into structured entries - {{ pam_service }}"
+  ansible.builtin.set_fact:
+    pam_existing_entries: "{{ pam_existing_entries | default({}) | combine({pam_service: ((_pam_raw.content | b64decode) | parse_pam)}) }}"
+  when: _pam_stat.stat.exists
+
+- name: "Initialize empty entries for {{ pam_service }}"
+  ansible.builtin.set_fact:
+    pam_existing_entries: "{{ pam_existing_entries | default({}) | combine({pam_service: []}) }}"
+  when: not _pam_stat.stat.exists

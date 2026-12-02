@@ -1,0 +1,18 @@
+---
+pam_hardening_packages:
+  - libpam-modules      # fournit pam_faillock, pam_faildelay (souvent déjà présent)
+  - libpam-pwquality     # fournit pam_pwquality
+
+# when erase, start with base
+pam_base_account:
+  - "account required pam_unix.so"
+
+pam_base_auth:
+  - "auth [success=1 default=ignore] pam_unix.so nullok"
+  - "auth requisite pam_deny.so"
+  - "auth required pam_permit.so"
+
+pam_base_password:
+  - "password [success=1 default=ignore] pam_unix.so obscure sha512"
+  - "password requisite pam_deny.so"
+  - "password required pam_permit.so"

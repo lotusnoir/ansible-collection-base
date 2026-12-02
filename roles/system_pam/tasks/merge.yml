@@ -1,0 +1,7 @@
+---
+- name: Merge existing PAM entries with hardening overrides
+  ansible.builtin.set_fact:
+    pam_final_entries: "{{ pam_final_entries | default({}) | combine({item: (pam_existing_entries[item] | combine_pam(pam_hardening[item] | default([])))}) }}"
+  loop: "{{ pam_services }}"
+  loop_control:
+    label: "{{ item }}"

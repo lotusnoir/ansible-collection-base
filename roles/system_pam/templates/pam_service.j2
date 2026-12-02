@@ -1,0 +1,5 @@
+{{ ansible_managed | comment }}
+{% for e in pam_final_entries[pam_service] %}
+{{ "%-10s"|format(e.type) }} {{ "%-25s"|format(e.control) }} {{ e.module }}{% if e.args %} {{ e.args | join(' ') }}{% endif %}
+
+{% endfor %}

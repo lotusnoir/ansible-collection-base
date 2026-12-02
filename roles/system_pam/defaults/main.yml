@@ -1,0 +1,78 @@
+---
+pam_backup: true
+
+## Use existing: Do not erase files, reuse them with same content
+pam_reuse_existing: true
+
+pam_hardening:
+  common-auth: []
+  common-account: []
+  common-password: []
+  # Exemple :
+  # pam_hardening:
+  #  common-auth:
+  #    # 1. Anti brute-force : verrouillage après 5 échecs (15 min), AVANT pam_unix.so
+  #    - type: auth
+  #      control: "required"
+  #      module: "pam_faillock.so"
+  #      args: ["preauth", "silent", "deny=5", "unlock_time=900"]
+  #      position: top
+  #
+  #    # 2. Comptabilise les échecs juste après pam_unix.so, verrouille si seuil atteint
+  #    - type: auth
+  #      control: "[default=die]"
+  #      module: "pam_faillock.so"
+  #      args: ["authfail", "deny=5", "unlock_time=900"]
+  #      position: "after:pam_unix.so"
+  #
+  #    # 3. Ralentit chaque tentative échouée (renfort anti brute-force, en fin de stack)
+  #    - type: auth
+  #      control: "optional"
+  #      module: "pam_faildelay.so"
+  #      args: ["delay=4000000"]
+  #      position: bottom
+  #
+  #  common-account:
+  #    # Autorise le reset du compteur d'échecs en cas de succès plus loin dans la stack
+  #    - type: account
+  #      control: "required"
+  #      module: "pam_faillock.so"
+  #      position: top
+  #
+  #  common-password:
+  #    # 1. Complexité du mot de passe, AVANT pam_unix.so
+  #    - type: password
+  #      control: "requisite"
+  #      module: "pam_pwquality.so"
+  #      args:
+  #        - "retry=3"
+  #        - "minlen=14"
+  #        - "difok=3"
+  #        - "ucredit=-1"
+  #        - "lcredit=-1"
+  #        - "dcredit=-1"
+  #        - "ocredit=-1"
+  #        - "reject_username"
+  #        - "enforce_for_root"
+  #      position: top
+  #
+  #    # 2. Historique des mots de passe (anti réutilisation), APRES pam_unix.so
+  #    - type: password
+  #      control: "required"
+  #      module: "pam_pwhistory.so"
+  #      args: ["remember=5", "use_authtok"]
+  #      position: "after:pam_unix.so"
+  #
+
+## Replace all content
+pam_common_account: []
+pam_common_auth: []
+pam_common_password: []
+
+## Exemple
+# pam_common_auth:
+#   - "auth required pam_faillock.so preauth silent deny=5 unlock_time=900"
+#   - "auth [default=die] pam_faillock.so authfail deny=5 unlock_time=900"
+#
+# pam_common_password:
+#   - "password requisite pam_pwquality.so minlen=14 dcredit=-1 ucredit=-1 ocredit=-1"

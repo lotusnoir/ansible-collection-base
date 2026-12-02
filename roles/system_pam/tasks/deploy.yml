@@ -1,0 +1,34 @@
+---
+- name: Fail early if a PAM service has no entries (safety guard)
+  ansible.builtin.fail:
+    msg: "pam_final_entries['{{ item }}'] est vide : écrire ce fichier romprait l'authentification."
+  when: pam_final_entries[item] | length == 0
+  loop: "{{ pam_services }}"
+  loop_control:
+    label: "{{ item }}"
+  tags: always
+
+- name: Sanity check — stack must end with a terminal control
+  ansible.builtin.assert:
+    that:
+      - pam_final_entries[item] | selectattr('control', 'in', ['required', 'requisite']) | list | length > 0
+    fail_msg: "Stack PAM '{{ item }}' suspecte : aucune ligne required/requisite terminale."
+  loop: "{{ pam_services }}"
+  loop_control:
+    label: "{{ item }}"
+  tags: always
+
+- name: Deploy PAM files
+  ansible.builtin.template:
+    src: pam_service.j2
+    dest: "/etc/pam.d/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+    backup: "{{ pam_backup | default(true) }}"
+  vars:
+    pam_service: "{{ item }}"
+  loop: "{{ pam_services }}"
+  loop_control:
+    label: "{{ item }}"
+  tags: always

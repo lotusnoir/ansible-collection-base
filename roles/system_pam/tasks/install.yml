@@ -1,0 +1,36 @@
+---
+- name: Install PAM hardening packages
+  ansible.builtin.package:
+    name: "{{ pam_hardening_packages }}"
+    state: present
+  when: pam_reuse_existing
+
+- name: Parse existing PAM files
+  ansible.builtin.include_tasks: parse.yml
+  loop: "{{ pam_services }}"
+  loop_control:
+    loop_var: pam_service
+  when: pam_reuse_existing
+
+- name: Merge existing entries with hardening
+  ansible.builtin.include_tasks: merge.yml
+  when: pam_reuse_existing
+
+- name: Deploy PAM files
+  ansible.builtin.include_tasks: deploy.yml
+  when: pam_reuse_existing
+
+- name: Déployer les fichiers PAM (base + hardening)
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/pam.d/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+    backup: "{{ pam_backup }}"
+    validate: "pam-auth-update --dry-run > /dev/null"  # garde-fou, facultatif
+  loop:
+    - common-account
+    - common-auth
+    - common-password
+  when: not pam_reuse_existing

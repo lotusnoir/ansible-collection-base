@@ -1,0 +1,12 @@
+{{ ansible_managed | comment }}
+
+{% for line in pam_base_auth %}
+{{ line }}
+{% endfor %}
+{% if pam_common_auth %}
+
+# --- Hardening additionnel ---
+{% for line in pam_common_auth %}
+{{ line }}
+{% endfor %}
+{% endif %}
