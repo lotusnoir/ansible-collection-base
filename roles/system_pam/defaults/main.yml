@@ -1,7 +1,8 @@
 ---
 pam_backup: true
 
-## Use existing: Do not erase files, reuse them with same content
+# pam_reuse_existing: true  -> fusionne l'existant avec pam_hardening (positions top/bottom/after:module)
+# pam_reuse_existing: false -> remplace entièrement le fichier par pam_base_* + pam_common_* (OS-defaults + overrides en fin de stack)
 pam_reuse_existing: true
 
 pam_hardening:

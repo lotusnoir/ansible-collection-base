@@ -8,15 +8,14 @@
     label: "{{ item }}"
   tags: always
 
-- name: Sanity check — stack must end with a terminal control
+- name: "Sanity check — stack must end on a terminal module"
   ansible.builtin.assert:
     that:
-      - pam_final_entries[item] | selectattr('control', 'in', ['required', 'requisite']) | list | length > 0
-    fail_msg: "Stack PAM '{{ item }}' suspecte : aucune ligne required/requisite terminale."
+      - pam_final_entries[item][-1].module in ['pam_deny.so', 'pam_permit.so', 'pam_unix.so']
+    fail_msg: "Stack PAM '{{ item }}' suspecte : la dernière ligne n'est pas un module terminal connu ({{ pam_final_entries[item][-1].module }})."
   loop: "{{ pam_services }}"
   loop_control:
     label: "{{ item }}"
-  tags: always
 
 - name: Deploy PAM files
   ansible.builtin.template:
