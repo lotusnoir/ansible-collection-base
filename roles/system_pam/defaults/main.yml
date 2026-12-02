@@ -2,7 +2,7 @@
 pam_backup: true
 
 pam_overwrite_faillock: true
-pam_faillock_deny: 5
+pam_faillock_deny: 3
 pam_faillock_fail_interval: 900
 pam_faillock_unlock_time: 900
 
