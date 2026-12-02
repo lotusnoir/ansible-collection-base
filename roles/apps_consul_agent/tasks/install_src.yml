@@ -115,7 +115,7 @@
         src: "{{ consul_agent_temp_dir }}/{{ role_path | basename }}/consul"
         dest: "{{ consul_agent_install_dir }}/{{ consul_agent_bin_name }}"
         remote_src: true
-        owner: "{{ consul_agent_user }}"
+        owner: "root"
         group: "{{ consul_agent_group }}"
         mode: "0755"
       notify: Restart consul-agent

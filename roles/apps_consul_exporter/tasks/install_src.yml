@@ -139,7 +139,7 @@
         src: "{{ consul_exporter_temp_dir }}/{{ role_path | basename }}/consul_exporter"
         dest: "{{ consul_exporter_install_dir }}/{{ consul_exporter_bin_name }}"
         remote_src: true
-        owner: "{{ consul_exporter_user }}"
+        owner: "root"
         group: "{{ consul_exporter_group }}"
         mode: "0755"
       notify: Restart consul_exporter

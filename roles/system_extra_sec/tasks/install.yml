@@ -168,3 +168,21 @@
   loop_control:
     label: "{{ item.path }}"
   when: extra_sec_delete_lib_sysctld_content
+
+- name: Find /boot/ file(s)
+  ansible.builtin.command: find -P /boot/ -maxdepth 1 -perm /u+xs,g+xwrs,o+xwrt  -type
+    f -regextype posix-extended -regex "^.*System\.map.*$"
+  register: files_found
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: extra_sec_systemmap_perm
+
+- name: Set permissions for /boot/ file(s)
+  ansible.builtin.file:
+    path: '{{ item }}'
+    mode: u-xs,g-xwrs,o-xwrt
+    state: file
+  with_items:
+    - '{{ files_found.stdout_lines }}'
+  when: extra_sec_systemmap_perm

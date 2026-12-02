@@ -161,7 +161,7 @@
         src: "{{ chrony_exporter_temp_dir }}/{{ role_path | basename }}/chrony_exporter"
         dest: "{{ chrony_exporter_install_dir }}/{{ chrony_exporter_bin_name }}"
         remote_src: true
-        owner: "{{ chrony_exporter_user }}"
+        owner: "root"
         group: "{{ chrony_exporter_group }}"
         mode: "0755"
       notify: Restart chrony_exporter
