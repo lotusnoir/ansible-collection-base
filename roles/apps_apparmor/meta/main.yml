@@ -1,0 +1,26 @@
+---
+galaxy_info:
+  author: lotusnoir
+  role_name: apps_apparmor
+  description: "Install and configures apparmor"
+  license: "Apache License, Version 2.0"
+  min_ansible_version: "2.8"
+
+  platforms:
+    - name: "Ubuntu"
+      versions:
+        - "jammy"
+        - "noble"
+        - "resolute"
+    - name: "Debian"
+      versions:
+        - "bookworm"
+        - "bullseye"
+        - "trixie"
+
+  galaxy_tags:
+    - elastic
+    - agent
+    - fleet
+
+dependencies: []

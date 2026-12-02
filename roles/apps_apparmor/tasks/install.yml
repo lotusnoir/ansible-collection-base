@@ -1,0 +1,30 @@
+---
+- name: Install apparmor
+  ansible.builtin.apt:
+    name:
+      - apparmor
+      - apparmor-utils
+    state: present
+
+- name: Get AppArmor status
+  ansible.builtin.command: aa-status --complaining
+  register: apparmor_status
+  changed_when: false
+  failed_when: apparmor_status.rc not in [0, 3]
+
+- name: Enforce AppArmor profiles
+  ansible.builtin.command:
+    cmd: find /etc/apparmor.d/ -maxdepth 1 -type f -exec aa-enforce {} \;
+  register: enforce_apparmor_profiles
+  changed_when: enforce_apparmor_profiles.rc != 0
+  failed_when: enforce_apparmor_profiles.rc != 0
+  when:
+    - apparmor_status.rc == 0
+    - apparmor_status.stdout | default('') != "0"
+
+- name: Enable apparmor
+  ansible.builtin.systemd_service:
+    name: apparmor
+    enabled: true
+    state: started
+  when: apparmor_status.rc == 0
