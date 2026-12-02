@@ -5,6 +5,16 @@
     state: present
   when: pam_hardening_packages | default([]) | length > 0
 
+- name: Deploy faillock.conf
+  ansible.builtin.template:
+    src: faillock.conf.j2
+    dest: /etc/security/faillock.conf
+    owner: root
+    group: root
+    mode: "0644"
+    backup: "{{ pam_backup | default(true) }}"
+  when: pam_overwrite_faillock
+
 ### Chemin A : fusion avec l'existant
 - name: Parse existing PAM files
   ansible.builtin.include_tasks: parse.yml

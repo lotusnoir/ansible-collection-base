@@ -1,6 +1,11 @@
 ---
 pam_backup: true
 
+pam_overwrite_faillock: true
+pam_faillock_deny: 5
+pam_faillock_fail_interval: 900
+pam_faillock_unlock_time: 900
+
 # pam_reuse_existing: true  -> fusionne l'existant avec pam_hardening (positions top/bottom/after:module)
 # pam_reuse_existing: false -> remplace entièrement le fichier par pam_base_* + pam_common_* (OS-defaults + overrides en fin de stack)
 pam_reuse_existing: true

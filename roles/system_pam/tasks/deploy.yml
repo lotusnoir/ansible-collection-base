@@ -11,7 +11,7 @@
 - name: "Sanity check — stack must end on a terminal module"
   ansible.builtin.assert:
     that:
-      - pam_final_entries[item][-1].module in ['pam_deny.so', 'pam_permit.so', 'pam_unix.so']
+      - pam_final_entries[item][-1].module in ['pam_deny.so', 'pam_permit.so', 'pam_unix.so', 'pam_sss.so']
     fail_msg: "Stack PAM '{{ item }}' suspecte : la dernière ligne n'est pas un module terminal connu ({{ pam_final_entries[item][-1].module }})."
   loop: "{{ pam_services }}"
   loop_control:
