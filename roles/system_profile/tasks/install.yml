@@ -8,6 +8,11 @@
     - profile_main is defined
     - profile_main | length > 0
 
+- name: "Set /etc/profile permissions"
+  ansible.builtin.file:
+    path: /etc/profile
+    mode: "0640"
+
 - name: "Validate profile_config entries"
   ansible.builtin.assert:
     that:
