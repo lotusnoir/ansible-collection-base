@@ -127,6 +127,25 @@
   when: extra_sec_disable_extra_ttys | bool
   tags: [tty]
 
+- name: "Change log ownership"
+  ansible.builtin.find:
+    paths: /var/log
+    file_type: file
+    recurse: false
+  register: var_log_files
+  when: extra_sec_logs_perms | bool
+  tags: [logs_perms]
+
+- name: "Change log ownership"
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    group: adm
+  loop: "{{ var_log_files.files }}"
+  loop_control:
+    label: "{{ item.path }}"
+  when: extra_sec_logs_perms | bool
+  tags: [logs_perms]
+
 - name: "Change log permissions"
   ansible.builtin.command: find /var/log -type f -exec chmod g-wx,o-rwx '{}' + -o -type d -exec chmod g-w,o-rwx '{}' +
   register: __extra_sec_log_perms
