@@ -11,7 +11,7 @@
 
 - name: "Fallback to BIOS path if detected UEFI path does not exist"
   ansible.builtin.set_fact:
-    grub_boot_path: "{{ _grub_cfg_path['bios'][ansible_facts.distribution] | default(_grub_cfg_path['bios']['default']) }}"
+    grub_boot_path: "{{ _grub_cfg_path['bios'][ansible_facts.os_family] | default(_grub_cfg_path['bios']['default']) }}"
     grub_boot_mode: "bios"
   when: not _grub_cfg_check.stat.exists
 
