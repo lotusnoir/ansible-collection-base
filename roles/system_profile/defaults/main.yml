@@ -1,4 +1,6 @@
 ---
+profile_default_file_mode: "0640"
+
 ### 3 ways to add
 ### 1/ insert block on /etc/profile
 # profile_main: |
