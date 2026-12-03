@@ -1,7 +1,7 @@
 ---
 - name: Update grub
   ansible.builtin.command: >-
-    {{ (_grub_update_cmd[ansible_facts.distribution] | default(_grub_update_cmd['default'])) }}
+    {{ (_grub_update_cmd[ansible_facts.os_family] | default(_grub_update_cmd['default'])) }}
   changed_when: true
   when:
     - ansible_connection not in [ "container", "docker", "community.docker.docker" ]
