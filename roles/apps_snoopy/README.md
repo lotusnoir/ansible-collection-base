@@ -38,7 +38,7 @@ See [variables](/defaults/main.yml) for more details.
           become_method: sudo
           gather_facts: true
           roles:
-            - role: ansible-apps_snoopy
+            - role: ansible-apps_snoopy or lotusnoir.base.apps_snoopy
 
 ## License
 

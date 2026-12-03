@@ -39,7 +39,9 @@ extra_sec_disable_extra_ttys: false
 extra_sec_disable_extra_ttys_list: [2, 3, 4, 5, 6]
 
 extra_sec_logs_perms: false
+
 extra_sec_umask_rc: false
+extra_sec_umask: '077'
 
 ## Update email for root account
 extra_sec_change_root_mail_alias: false

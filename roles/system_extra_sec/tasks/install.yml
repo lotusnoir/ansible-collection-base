@@ -139,7 +139,7 @@
   ansible.builtin.lineinfile:
     path: /etc/init.d/rc
     regexp: "^umask 022"
-    line: umask 027
+    line: "umask {{ extra_sec_umask }}"
   when: extra_sec_umask_rc | bool
   tags: [umask]
 

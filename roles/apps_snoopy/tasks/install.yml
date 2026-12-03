@@ -41,3 +41,15 @@
     owner: root
     group: root
     mode: '0644'
+
+- name: Check if snoopy is already enabled
+  ansible.builtin.command: grep -q libsnoopy /etc/ld.so.preload
+  register: __snoopy_preload_check
+  changed_when: false
+  failed_when: false
+
+- name: Enable snoopy (LD_PRELOAD)
+  ansible.builtin.command: snoopyctl enable
+  changed_when: false
+  failed_when: false
+  when: __snoopy_preload_check.rc != 0
