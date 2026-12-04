@@ -11,3 +11,18 @@
     line: 'session    optional     pam_exec.so stdout /etc/motd.d/20-infos'
     backup: true
   when: pam_sshd_stat.stat.exists
+
+- name: Ensure policycoreutils-python-utils is installed (for semanage/sefcontext)
+  ansible.builtin.package:
+    name: policycoreutils-python-utils
+    state: present
+  when:
+    - ansible_facts.selinux.status | default('disabled') == "enabled"
+
+- name: Set persistent SELinux context for motd script
+  community.general.sefcontext:
+    target: "/etc/motd.d/20-infos"
+    setype: bin_t
+    state: present
+  when: ansible_facts.selinux.status | default('disabled') == "enabled"
+  notify: Restore SELinux context on motd script

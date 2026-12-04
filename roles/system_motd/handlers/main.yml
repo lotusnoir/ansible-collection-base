@@ -1,0 +1,5 @@
+---
+- name: Restore SELinux context on motd script
+  ansible.builtin.command: restorecon -v /etc/motd.d/20-infos
+  changed_when: false
+  failed_when: false
