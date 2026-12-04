@@ -1,5 +1,7 @@
 ---
 logrotate_execute: false
+# Redhat only
+logrotate_cron_daily: false
 logrotate_conf_path: "/etc/logrotate.d/"
 logrotate_default_conf: ""
 #  weekly

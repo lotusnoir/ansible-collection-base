@@ -49,3 +49,24 @@
     state: directory
   when: logrotate_var_log_perms_update | bool
   tags: [logrotate_var_log_perms]
+
+- name: Configure cron.daily if not already
+  when:
+    - ansible_facts.os_family == 'RedHat'
+    - logrotate_cron_daily
+  block:
+    - name: Add shebang
+      ansible.builtin.lineinfile:
+        path: /etc/cron.daily/logrotate
+        line: '#!/bin/sh'
+        insertbefore: BOF
+        create: true
+        mode: 493
+
+    - name: Add logrotate call
+      ansible.builtin.lineinfile:
+        path: /etc/cron.daily/logrotate
+        line: /usr/sbin/logrotate /etc/logrotate.conf
+        regexp: ^[\s]*/usr/sbin/logrotate[\s\S]*/etc/logrotate.conf$
+        create: true
+        mode: 493
