@@ -146,11 +146,19 @@
   when: extra_sec_logs_perms | bool
   tags: [logs_perms]
 
-- name: "Change log permissions"
-  ansible.builtin.command: find /var/log -type f -exec chmod g-wx,o-rwx '{}' + -o -type d -exec chmod g-w,o-rwx '{}' +
-  register: __extra_sec_log_perms
+- name: "Restrict file permissions in /var/log"
+  ansible.builtin.command: find /var/log -mindepth 1 -type f -exec chmod g-wx,o-rwx {} +
+  register: __extra_sec_log_file_perms
   changed_when: false
-  failed_when: __extra_sec_log_perms.rc != 0
+  failed_when: __extra_sec_log_file_perms.rc != 0
+  when: extra_sec_logs_perms | bool
+  tags: [logs_perms]
+
+- name: "Restrict directory permissions in /var/log"
+  ansible.builtin.command: find /var/log -mindepth 1 -type d -exec chmod g-w,o-rwx {} +
+  register: __extra_sec_log_dir_perms
+  changed_when: false
+  failed_when: __extra_sec_log_dir_perms.rc != 0
   when: extra_sec_logs_perms | bool
   tags: [logs_perms]
 
