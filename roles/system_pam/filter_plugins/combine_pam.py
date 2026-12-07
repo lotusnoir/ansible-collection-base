@@ -18,16 +18,15 @@ def _build_raw(entry):
     return raw
 
 
-def _find_jump_target_auth(entries):
-    """Pour common-auth : la cible des sauts success=N est la ligne authsucc,
-    sinon le pam_permit.so final."""
-    idx = next(
-        (i for i, e in enumerate(entries)
-         if e['module'] == 'pam_faillock.so' and 'authsucc' in e.get('args', [])),
-        None,
-    )
-    if idx is not None:
-        return idx
+def _find_jump_target(entries):
+    """La cible des sauts success=N est toujours le pam_permit.so final.
+
+    Remarque : une éventuelle ligne pam_faillock.so authsucc (control=sufficient)
+    termine la pile par elle-même en cas de succès ; elle ne doit JAMAIS être
+    utilisée comme cible de saut pour success=N, sous peine de sous-évaluer
+    le nombre de lignes à sauter (bug historique : authsucc utilisé par erreur
+    comme cible pour common-auth, produisant des success=N trop petits, voire
+    négatifs/clampés à 0, et cassant l'authentification SSSD/LDAP/IPA)."""
     return next(
         (i for i, e in enumerate(entries)
          if e['module'] == 'pam_permit.so' and e['control'] == 'required'),
@@ -35,18 +34,8 @@ def _find_jump_target_auth(entries):
     )
 
 
-def _find_jump_target_account(entries):
-    """Pour common-account : la cible des sauts success=N est le pam_permit.so final
-    (pas de notion d'authsucc dans ce contexte)."""
-    return next(
-        (i for i, e in enumerate(entries)
-         if e['module'] == 'pam_permit.so' and e['control'] == 'required'),
-        None,
-    )
-
-
-def _recompute_success_jumps(entries, target_finder):
-    target_idx = target_finder(entries)
+def _recompute_success_jumps(entries):
+    target_idx = _find_jump_target(entries)
     if target_idx is None:
         return entries
     for i, e in enumerate(entries):
@@ -92,8 +81,9 @@ def combine_pam(base_entries, hardening_entries, pam_file=None):
     correspondante existe déjà (remplacement + déplacement), puis recalcule les
     sauts positionnels success=N.
 
-    pam_file: nom du fichier cible ('common-auth', 'common-account', ...) pour
-    choisir la bonne stratégie de recalcul des sauts.
+    pam_file: conservé pour compatibilité d'appel (ex: 'common-auth',
+    'common-account', ...) mais n'influence plus la stratégie de recalcul :
+    la cible de saut est toujours pam_permit.so final, quel que soit le fichier.
     """
     result = [dict(e) for e in (base_entries or [])]
 
@@ -119,11 +109,7 @@ def combine_pam(base_entries, hardening_entries, pam_file=None):
         position = h.get('position', 'bottom')
         result = _insert_at_position(result, entry, position)
 
-    if pam_file == 'common-account':
-        result = _recompute_success_jumps(result, _find_jump_target_account)
-    else:
-        # Par défaut (common-auth et autres), on utilise la logique authsucc.
-        result = _recompute_success_jumps(result, _find_jump_target_auth)
+    result = _recompute_success_jumps(result)
 
     return result
 
