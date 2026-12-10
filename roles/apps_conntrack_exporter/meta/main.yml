@@ -2,38 +2,36 @@
 galaxy_info:
   author: lotusnoir
   role_name: apps_conntrack_exporter
-  description: "deploy conntrack exporter"
+  description: "Deploys conntrack_exporter (Prometheus exporter for Linux conntrack table / netfilter events) by downloading a single static binary release from GitHub (hiveco/conntrack_exporter), installing the OS-specific libnetfilter-conntrack library dependency, and running it as a systemd service."
   license: "Apache License, Version 2.0"
   min_ansible_version: "2.8"
 
   platforms:
     - name: "Ubuntu"
       versions:
-        - "focal"
         - "jammy"
         - "noble"
         - "resolute"
     - name: "Debian"
       versions:
-        - "buster"
-        - "bullseye"
         - "bookworm"
+        - "bullseye"
         - "trixie"
     - name: "Rocky"
       versions:
+        - "10"
         - "8"
         - "9"
-        - "10"
     - name: "OracleLinux"
       versions:
+        - "10"
         - "8"
         - "9"
-        - "10"
     - name: "RedHat"
       versions:
+        - "10"
         - "8"
         - "9"
-        - "10"
 
   galaxy_tags:
     - metrics
