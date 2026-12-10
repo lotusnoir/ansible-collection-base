@@ -62,10 +62,16 @@
     regexp: '^\s*umask\s+(?!{{ bashrc_umask }}\s*$)\d+\s*$'
     state: absent
 
-- name: Set the required umask value
+- name: Fix conditional umask line in bashrc (non-login shell default)
+  ansible.builtin.replace:
+    path: "{{ bashrc_system_file }}"
+    regexp: '^(\s*\[ `umask` -eq 0 \] && umask )[0-9]+\s*$'
+    replace: '\g<1>{{ bashrc_umask }}'
+
+- name: Set the required umask value (standalone line)
   ansible.builtin.lineinfile:
     path: "{{ bashrc_system_file }}"
-    regexp: '^\s*umask\s+{{ bashrc_umask }}\s*$'
+    regexp: '^\s*umask\s+[0-9]+\s*$'
     line: "umask {{ bashrc_umask }}"
     insertafter: EOF
     state: present

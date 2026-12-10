@@ -1,12 +1,15 @@
 ---
 dependency:
   name: galaxy
+  options:
+    role-file: requirements.yml
+    requirements-file: ""   # suppress collection install entirely if unsupported by your molecule_plugins version
 
 driver:
   name: docker
 
 scenario:
-  name: ubuntu20
+  name: oraclelinux10
   test_sequence:
     - cleanup
     - destroy
@@ -20,12 +23,15 @@ scenario:
     - destroy
 
 platforms:
-  - name: apps-atuin-ubuntu20
-    image: lotusnoir/ansible_molecule_test_images:ubuntu20
+  - name: apps-blackbox-exporter-windows-oraclelinux10
+    image: lotusnoir/ansible_molecule_test_images:oraclelinux10
+    pull: false
     command: ${MOLECULE_DOCKER_COMMAND:-""}
     cgroupns_mode: host
     pre_build_image: true
     privileged: true
+    security_opts:
+      - apparmor:unconfined
     volumes:
       - /sys/fs/cgroup:/sys/fs/cgroup:rw
 

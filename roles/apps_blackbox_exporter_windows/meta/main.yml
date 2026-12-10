@@ -2,11 +2,36 @@
 galaxy_info:
   author: lotusnoir
   role_name: apps_blackbox_exporter_windows
-  description: "Install blackbox exporter for windows"
+  description: "Installs and configures Prometheus Blackbox Exporter on Windows: downloads a release zip from GitHub, installs the binary under a dedicated directory, deploys the `blackbox.yml` probe modules configuration, and registers/starts it as a Windows service via NSSM."
   license: "Apache License, Version 2.0"
   min_ansible_version: "2.8"
 
   platforms:
+    - name: "Ubuntu"
+      versions:
+        - "jammy"
+        - "noble"
+        - "resolute"
+    - name: "Debian"
+      versions:
+        - "bookworm"
+        - "bullseye"
+        - "trixie"
+    - name: "Rocky"
+      versions:
+        - "10"
+        - "8"
+        - "9"
+    - name: "OracleLinux"
+      versions:
+        - "10"
+        - "8"
+        - "9"
+    - name: "RedHat"
+      versions:
+        - "10"
+        - "8"
+        - "9"
     - name: "Windows"
       versions:
         - "2019"

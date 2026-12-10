@@ -23,16 +23,19 @@
 
     - name: Ensure chrony override directory exists
       ansible.builtin.file:
-        path: /etc/systemd/system/chrony.service.d
+        path: "/etc/systemd/system/{{ chrony_service_name }}.service.d"
         state: directory
         mode: "0755"
-      when:
-        - ansible_facts.distribution == 'Ubuntu'
-        - ansible_facts.distribution_major_version == '26'
+      when: >-
+        (ansible_facts.distribution == 'Ubuntu' and ansible_facts.distribution_major_version == '26') or
+        (ansible_facts.distribution == 'OracleLinux' and ansible_facts.distribution_major_version == '10') or
+        (ansible_facts.distribution == 'Rocky' and ansible_facts.distribution_major_version == '10')
+      vars:
+        chrony_service_name: "{{ 'chrony' if ansible_facts.distribution == 'Ubuntu' else 'chronyd' }}"
 
     - name: Clear ConditionVirtualization so chrony can start inside the test container
       ansible.builtin.copy:
-        dest: /etc/systemd/system/chrony.service.d/override.conf
+        dest: "/etc/systemd/system/{{ chrony_service_name }}.service.d/override.conf"
         mode: "0644"
         content: |
           [Unit]
@@ -42,6 +45,9 @@
           Type=simple
           NotifyAccess=
           UnsetEnvironment=NOTIFY_SOCKET
-      when:
-        - ansible_facts.distribution == 'Ubuntu'
-        - ansible_facts.distribution_major_version == '26'
+      when: >-
+        (ansible_facts.distribution == 'Ubuntu' and ansible_facts.distribution_major_version == '26') or
+        (ansible_facts.distribution == 'OracleLinux' and ansible_facts.distribution_major_version == '10') or
+        (ansible_facts.distribution == 'Rocky' and ansible_facts.distribution_major_version == '10')
+      vars:
+        chrony_service_name: "{{ 'chrony' if ansible_facts.distribution == 'Ubuntu' else 'chronyd' }}"
