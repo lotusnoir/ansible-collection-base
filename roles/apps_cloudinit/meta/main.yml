@@ -2,36 +2,36 @@
 galaxy_info:
   author: lotusnoir
   role_name: apps_cloudinit
-  description: "Cloudinit install and configuration."
+  description: "Installs the `cloud-init` package (apt/dnf) and optionally manages its main configuration (`/etc/cloud/cloud.cfg`, `99-datasource_list.cfg`), including which cloud-init stage modules run, default-user/system_info settings per distribution, and removal of OS-shipped `/etc/cloud/cloud.cfg.d/*` overrides (e.g. the Ubuntu installer's subiquity-disable-cloudinit-network.cfg) that would otherwise prevent cloud-init from running on next boot."
   license: "Apache License, Version 2.0"
   min_ansible_version: "2.8"
 
   platforms:
     - name: "Ubuntu"
       versions:
-        - "focal"
         - "jammy"
         - "noble"
         - "resolute"
     - name: "Debian"
       versions:
-        - "buster"
-        - "bullseye"
         - "bookworm"
+        - "bullseye"
         - "trixie"
     - name: "Rocky"
       versions:
+        - "10"
         - "8"
         - "9"
-        - "10"
     - name: "OracleLinux"
       versions:
+        - "10"
         - "8"
         - "9"
-        - "10"
     - name: "RedHat"
       versions:
         - "10"
+        - "8"
+        - "9"
 
   galaxy_tags:
     - system
