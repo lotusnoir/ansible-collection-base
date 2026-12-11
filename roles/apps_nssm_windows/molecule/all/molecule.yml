@@ -1,8 +1,13 @@
 ---
 dependency:
   name: galaxy
+  options:
+    role-file: requirements.yml
+    requirements-file: ""   # suppress collection install entirely if unsupported by your molecule_plugins version
+
 driver:
   name: docker
+
 scenario:
   name: all
   test_sequence:
@@ -11,7 +16,6 @@ scenario:
     - prepare
     - converge
     - idempotence
-    # - verify
     - destroy
 
 platforms:

@@ -3,15 +3,26 @@
   hosts: all
   become: true
   any_errors_fatal: true
+  gather_facts: false
 
-  vars:
-    ufw_docker: true
-    ufw_icmp_check_disable: true
-    ufw_before_rules:
-      - "-A ufw-before-input -p tcp --dport 80 -i eth0 -m state --state NEW -m recent --set"
-      - "-A ufw-before-input -p tcp --dport 80 -i eth0 -m state --state NEW -m recent --update --seconds 2 --hitcount 20 -j DROP"
+  pre_tasks:
+    - name: Get minimal facts
+      ansible.builtin.setup:
+        gather_subset:
+          - '!all'
+          - distribution
 
   tasks:
     - name: Include role
       ansible.builtin.include_role:
         name: ansible-apps_ufw
+      vars:
+        ufw_rules:
+          - from_ip: 127.0.0.1/8
+            rule: allow
+            comment: Allow localhost
+          - from_ip: 0.0.0.0/0
+            to_port: 22
+            proto: tcp
+            rule: allow
+            comment: ssh

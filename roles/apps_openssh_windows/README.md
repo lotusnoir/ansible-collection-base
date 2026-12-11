@@ -9,13 +9,6 @@
 <!-- START doctoc generated TOC please keep comment here to allow auto update -->
 <!-- DON'T EDIT THIS SECTION, INSTEAD RE-RUN doctoc TO UPDATE -->
 
-- [Description](#description)
-- [Requirements](#requirements)
-- [Role variables](#role-variables)
-- [Examples](#examples)
-- [License](#license)
-- [Author Information](#author-information)
-
 <!-- END doctoc generated TOC please keep comment here to allow auto update -->
 
 ## Description
@@ -50,7 +43,7 @@ none
 
 ## Role variables
 
-See [variables](/defaults/main.yml) for more details.
+See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 * `openssh_windows_architecture`: The Windows architecture, must be set to either `32` or `64` (default: `64`).
 * `openssh_windows_firewall_profiles`: The firewall profiles to allow inbound SSH traffic (default: `domain,private`).
@@ -78,59 +71,70 @@ You can customise the shell options to control how the sshd service starts a new
 * `openssh_windows_default_shell_escape_args`: Skip the automatic escaping arguments when invoking the shell.
 * `openssh_windows_powershell_subsystem`: Set subsystem for powershell remoting, needs to be a 8.3 path like: `C:\PROGRA~1\POWERS~1\7\pwsh.exe` (default: `undefined`)
 
+
 ## Examples
 
 Install Win32-OpenSSH with the defaults
 
 
-        ---
-        - hosts: apps_openssh_windows
-          become: true
-          become_method: sudo
-          gather_facts: true
-          roles:
-            - role: ansible-apps_openssh_windows
-          - name: install Win32-OpenSSH with the defaults
-            hosts: windows
-            gather_facts: no
-            roles:
-            - jborean93.win_openssh
+```yaml
+---
+- hosts: apps_openssh_windows
+  become: true
+  become_method: sudo
+  gather_facts: true
+  roles:
+    - role: ansible-apps_openssh_windows # or lotusnoir.base.apps_openssh_windows
+{%- raw -%}
+  - name: install Win32-OpenSSH with the defaults
+    hosts: windows
+    gather_facts: no
+    roles:
+    - jborean93.win_openssh{%- endraw -%}
+
+```
 
 Install specific version of Win32-OpenSSH to custom folder
 
 
-        ---
-        - hosts: apps_openssh_windows
-          become: true
-          become_method: sudo
-          gather_facts: true
-          roles:
-            - role: ansible-apps_openssh_windows
-          - name: install specific version of Win32-OpenSSH to custom folder
-            hosts: windows
-            gather_facts: no
-            roles:
-            - role: jborean93.win_openssh
-              openssh_windows_install_path: C:\OpenSSH
-              openssh_windows_version: v7.7.2.0p1-Beta
+```yaml
+---
+- hosts: apps_openssh_windows
+  become: true
+  become_method: sudo
+  gather_facts: true
+  roles:
+    - role: ansible-apps_openssh_windows # or lotusnoir.base.apps_openssh_windows
+{%- raw -%}
+  - name: install specific version of Win32-OpenSSH to custom folder
+    hosts: windows
+    gather_facts: no
+    roles:
+    - role: jborean93.win_openssh
+      openssh_windows_install_path: C:\OpenSSH
+      openssh_windows_version: v7.7.2.0p1-Beta{%- endraw -%}
+
+```
 
 Only install client components of Win32-OpenSSH
 
 
-        ---
-        - hosts: apps_openssh_windows
-          become: true
-          become_method: sudo
-          gather_facts: true
-          roles:
-            - role: ansible-apps_openssh_windows
-          - name: only install client components of Win32-OpenSSH
-            hosts: windows
-            gather_facts: no
-            roles:
-            - role: jborean93.win_openssh
-              openssh_windows_setup_service: False
-
+```yaml
+---
+- hosts: apps_openssh_windows
+  become: true
+  become_method: sudo
+  gather_facts: true
+  roles:
+    - role: ansible-apps_openssh_windows # or lotusnoir.base.apps_openssh_windows
+{%- raw -%}
+  - name: only install client components of Win32-OpenSSH
+    hosts: windows
+    gather_facts: no
+    roles:
+    - role: jborean93.win_openssh
+      openssh_windows_setup_service: False{%- endraw -%}
+```
 
 ## License
 

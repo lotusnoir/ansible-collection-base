@@ -2,7 +2,7 @@
 galaxy_info:
   author: lotusnoir
   role_name: apps_vmwaretools_windows
-  description: "Configure vmware tools on windows"
+  description: "Installs and configures VMware Tools on Windows VMware guests: downloads and silently installs the official VMware Tools exe if not already present, then auto-detects the primary network adapter by subnet match and templates tools.conf."
   license: "Apache License, Version 2.0"
   min_ansible_version: "2.8"
 

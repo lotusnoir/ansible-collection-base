@@ -9,13 +9,6 @@
 <!-- START doctoc generated TOC please keep comment here to allow auto update -->
 <!-- DON'T EDIT THIS SECTION, INSTEAD RE-RUN doctoc TO UPDATE -->
 
-- [Description](#description)
-- [Requirements](#requirements)
-- [Role variables](#role-variables)
-- [Examples](#examples)
-- [License](#license)
-- [Author Information](#author-information)
-
 <!-- END doctoc generated TOC please keep comment here to allow auto update -->
 
 ## Description
@@ -28,24 +21,27 @@ none
 
 ## Role variables
 
-See [variables](/defaults/main.yml) for more details.
+See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 As the package cannot be downloaded by a public link, you need to provide a path or url in order to install it, with default variables, this role dont change anything on the system. You need to set the config variables like in the exemple in order to start configuration.
+
 
 ## Examples
 
 
-        ---
-        - hosts: apps_tehtris
-          become: true
-          become_method: sudo
-          gather_facts: true
-          roles:
-            - role: ansible-apps_tehtris
-          vars:
-            tehtris_install_method: url # or file
-            tehtris_install_url: "http://downloadpackage/xxxxxxxxx"
+```yaml
+---
+- hosts: apps_tehtris
+  become: true
+  become_method: sudo
+  gather_facts: true
+  roles:
+    - role: ansible-apps_tehtris # or lotusnoir.base.apps_tehtris
+vars:
+    tehtris_install_method: url # or file
+    tehtris_install_url: "http://downloadpackage/xxxxxxxxx"
 
+```
 
 ## License
 

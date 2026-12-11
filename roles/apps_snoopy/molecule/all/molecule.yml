@@ -89,6 +89,16 @@ platforms:
       - /sys/fs/cgroup:/sys/fs/cgroup:rw
     groups:
       - python3
+  - name: apps-snoopy-rocky8
+    image: lotusnoir/ansible_molecule_test_images:rocky8
+    pull: false
+    pre_build_image: true
+    cgroupns_mode: host
+    privileged: true
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    groups:
+      - python3
   - name: apps-snoopy-rocky9
     image: lotusnoir/ansible_molecule_test_images:rocky9
     pull: false

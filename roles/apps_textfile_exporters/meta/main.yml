@@ -2,34 +2,35 @@
 galaxy_info:
   author: lotusnoir
   role_name: apps_textfile_exporters
-  description: "deploy extra exporter"
+  description: "Deploys extra Prometheus node_exporter textfile collector scripts: clones one or more git repositories of ready-made scripts onto the Ansible controller and copies them to the target, optionally injects custom content blocks into deployed scripts, and schedules them via cron."
   license: "Apache License, Version 2.0"
   min_ansible_version: "2.8"
 
   platforms:
     - name: "Ubuntu"
       versions:
-        - "focal"
         - "jammy"
         - "noble"
         - "resolute"
     - name: "Debian"
       versions:
-        - "buster"
-        - "bullseye"
         - "bookworm"
+        - "bullseye"
         - "trixie"
     - name: "Rocky"
       versions:
+        - "10"
         - "8"
         - "9"
     - name: "OracleLinux"
       versions:
+        - "10"
         - "8"
         - "9"
-        - "10"
     - name: "RedHat"
       versions:
+        - "10"
+        - "8"
         - "9"
 
   galaxy_tags:

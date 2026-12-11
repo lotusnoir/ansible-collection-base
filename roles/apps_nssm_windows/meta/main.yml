@@ -2,7 +2,7 @@
 galaxy_info:
   author: lotusnoir
   role_name: apps_nssm_windows
-  description: "Install nssm on windows"
+  description: "Installs NSSM (Non-Sucking Service Manager) on Windows: downloads the official release zip, unarchives it, and copies the win64 nssm.exe binary into 'C:\\Windows\\System32' so it is available system-wide as a tool to wrap arbitrary executables as Windows services."
   license: "Apache License, Version 2.0"
   min_ansible_version: "2.8"
 
