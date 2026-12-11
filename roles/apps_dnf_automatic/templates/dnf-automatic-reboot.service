@@ -1,8 +1,8 @@
 # Managed by ansible - role dnf-automatic
 
 [Unit]
-Description={{ dnf_automatic_reboot_Description }} service
+Description={{ dnf_automatic_reboot_description }} service
 
 [Service]
 Type=oneshot
-ExecStart={{ dnf_automatic_reboot_ExecStart }}
+ExecStart={{ dnf_automatic_reboot_exec_start }}

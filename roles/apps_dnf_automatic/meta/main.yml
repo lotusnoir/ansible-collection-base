@@ -2,7 +2,7 @@
 galaxy_info:
   author: lotusnoir
   role_name: apps_dnf_automatic
-  description: "Install and configures dnf_automatic"
+  description: "Installs and configures dnf-automatic (or dnf5-plugin-automatic) on RedHat-family systems: deploys automatic.conf from role variables, manages the systemd timer schedule (including an override file), and handles unattended reboot behavior, with a compatibility shim for older dnf-automatic versions that do not support reboot natively."
   license: "Apache License, Version 2.0"
   min_ansible_version: "2.8"
 

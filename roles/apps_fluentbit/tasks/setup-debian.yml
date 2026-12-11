@@ -31,7 +31,6 @@
     name: "fluent-bit"
     state: present
     update_cache: true
-    cache_valid_time: 600
   register: __pkg_result
   retries: 12
   delay: 10

@@ -1,11 +1,11 @@
 # Managed by ansible - role dnf-automatic
 
 [Unit]
-Description={{ dnf_automatic_reboot_Description }} timer
+Description={{ dnf_automatic_reboot_description }} timer
 
 [Timer]
-OnCalendar={{ dnf_automatic_reboot_OnCalendar }}
-AccuracySec={{ dnf_automatic_reboot_AccuracySec }}
+OnCalendar={{ dnf_automatic_reboot_on_calendar }}
+AccuracySec={{ dnf_automatic_reboot_accuracy_sec }}
 
 [Install]
 WantedBy=timers.target

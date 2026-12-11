@@ -10,7 +10,8 @@
       ansible.builtin.setup:
         gather_subset:
           - '!all'
-          - 'distribution'
+          - distribution
+          - pkg_mgr
 
   tasks:
     - name: Include role
