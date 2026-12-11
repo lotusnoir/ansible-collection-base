@@ -75,6 +75,7 @@
   ansible.builtin.service:
     name: sssd
     enabled: true
+    daemon_reload: true
     state: started
   when:
     - sssd_svc_start is defined

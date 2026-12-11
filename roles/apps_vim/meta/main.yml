@@ -2,38 +2,36 @@
 galaxy_info:
   author: lotusnoir
   role_name: apps_vim
-  description: "Install and configure vimrc"
+  description: "Installs vim and templates a managed /etc/vim/vimrc.local (color scheme, Airline statusline theme), with an optional pathogen plugin manager setup that can deploy a curated list of community vim plugins from Git plus fully custom caller-defined plugins."
   license: "Apache License, Version 2.0"
   min_ansible_version: "2.8"
 
   platforms:
     - name: "Ubuntu"
       versions:
-        - "focal"
         - "jammy"
         - "noble"
         - "resolute"
     - name: "Debian"
       versions:
-        - "buster"
-        - "bullseye"
         - "bookworm"
+        - "bullseye"
         - "trixie"
     - name: "Rocky"
       versions:
+        - "10"
         - "8"
         - "9"
-        - "10"
     - name: "OracleLinux"
       versions:
+        - "10"
         - "8"
         - "9"
-        - "10"
     - name: "RedHat"
       versions:
+        - "10"
         - "8"
         - "9"
-        - "10"
 
   galaxy_tags:
     - vim
