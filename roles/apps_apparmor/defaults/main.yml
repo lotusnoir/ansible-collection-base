@@ -1,1 +1,3 @@
 ---
+# Profiles (file names in /etc/apparmor.d) to leave in complain mode
+apparmor_enforce_exclude: []

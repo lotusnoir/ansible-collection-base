@@ -2,7 +2,7 @@
 galaxy_info:
   author: lotusnoir
   role_name: apps_apparmor
-  description: "Installs and hardens AppArmor on Debian/Ubuntu: installs the `apparmor` and `apparmor-utils` packages, switches any non-unconfined profile under `/etc/apparmor.d/` from complain to enforce mode, and ensures the `apparmor` service is enabled and started."
+  description: "Installs and hardens AppArmor on Debian/Ubuntu: installs the `apparmor` and `apparmor-utils` packages, switches the profiles of `/etc/apparmor.d/` that are in complain mode to enforce mode, and ensures the `apparmor` service is enabled and started."
   license: "Apache License, Version 2.0"
   min_ansible_version: "2.8"
 

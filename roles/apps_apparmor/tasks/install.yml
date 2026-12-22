@@ -5,31 +5,57 @@
       - apparmor
       - apparmor-utils
     state: present
+  register: __pkg_result
+  retries: 12
+  delay: 10
+  until: __pkg_result is success
 
+# 0: policy loaded, 1: not enabled, 2: no policy loaded, 3: control files not available (containers)
 - name: Get AppArmor status
-  ansible.builtin.command: aa-status --complaining
-  register: apparmor_status
+  ansible.builtin.command: aa-status --enabled
+  register: __apparmor_status
   changed_when: false
-  failed_when: apparmor_status.rc not in [0, 3]
+  failed_when: __apparmor_status.rc not in [0, 1, 2, 3]
 
-- name: Enforce AppArmor profiles
-  ansible.builtin.shell:
-    cmd: >-
-      set -o pipefail;
-      find /etc/apparmor.d/ -maxdepth 1 -type f -print0
-      | xargs -0 grep -L -E '^[^#]*flags=\([^)]*unconfined'
-      | xargs -r -n1 aa-enforce
-    executable: /bin/bash
-  register: enforce_apparmor_profiles
-  changed_when: enforce_apparmor_profiles.rc != 0
-  failed_when: enforce_apparmor_profiles.rc != 0
-  when:
-    - apparmor_status.rc == 0
-    - apparmor_status.stdout | default('') != "0"
+- name: AppArmor not usable
+  ansible.builtin.debug:
+    msg: "AppArmor is not enabled in the kernel or not reachable: packages installed, profiles and service left untouched."
+  when: __apparmor_status.rc | default(1) not in [0, 2]
 
-- name: Enable apparmor
-  ansible.builtin.systemd_service:
-    name: apparmor
-    enabled: true
-    state: started
-  when: apparmor_status.rc == 0
+- name: Configure AppArmor
+  when: __apparmor_status.rc | default(1) in [0, 2]
+  block:
+    - name: Enable apparmor
+      ansible.builtin.systemd_service:
+        name: apparmor
+        enabled: true
+        state: started
+
+    - name: Find profiles in complain mode
+      ansible.builtin.find:
+        paths: /etc/apparmor.d
+        file_type: file
+        contains: '^[^#]*flags=\([^)]*\bcomplain\b'
+      register: __apparmor_complain
+
+    - name: Find profiles forced in complain mode
+      ansible.builtin.find:
+        paths: /etc/apparmor.d/force-complain
+        file_type: link
+      register: __apparmor_force_complain
+
+    - name: List existing profiles
+      ansible.builtin.find:
+        paths: /etc/apparmor.d
+        file_type: file
+      register: __apparmor_profiles
+
+    # Only complain profiles: aa-enforce would also enable again the ones disabled on purpose
+    - name: Enforce AppArmor profiles
+      ansible.builtin.command: "aa-enforce /etc/apparmor.d/{{ item }}"
+      changed_when: true
+      loop: >-
+        {{ (__apparmor_complain.files + __apparmor_force_complain.files)
+           | map(attribute='path') | map('basename') | unique
+           | intersect(__apparmor_profiles.files | map(attribute='path') | map('basename'))
+           | difference(apparmor_enforce_exclude) | sort }}
