@@ -1,6 +1,15 @@
 ---
 windows_exporter_version: 0.22.0
 windows_exporter_url: https://github.com/prometheus-community/windows_exporter/releases/download/v{{ windows_exporter_version }}/windows_exporter-{{ windows_exporter_version }}-amd64.msi
+# SHA256 list used to check the package, empty to skip the check (mirror without this file)
+windows_exporter_checksum_url: "{{ windows_exporter_url | dirname }}/sha256sums.txt"
+
+# Install from this package instead of windows_exporter_url
 windows_exporter_localmsi_path: ""
+windows_exporter_msi_path: "{{ windows_exporter_localmsi_path }}"
+# false: the package is on the Ansible controller, true: it is already on the Windows host
+windows_exporter_msi_remote_src: false
+
 windows_exporter_download_dir: 'C:\Windows\Temp'
 windows_exporter_listen_port: 9115
+windows_exporter_enabled_collectors: "ad,adfs,cache,cpu,cpu_info,cs,container,dfsr,dhcp,dns,fsrmquota,iis,logical_disk,logon,memory,msmq,mssql,netframework_clrexceptions,netframework_clrinterop,netframework_clrjit,netframework_clrloading,netframework_clrlocksandthreads,netframework_clrmemory,netframework_clrremoting,netframework_clrsecurity,net,os,process,remote_fx,service,tcp,time,vmware"

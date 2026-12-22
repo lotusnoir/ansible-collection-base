@@ -1,8 +1,15 @@
 ---
-win_arch_map:
-  32-bit: '386'
-  64-bit: 'amd64'
-
-win_arch: "{{ win_arch_map[ansible_architecture] | default(ansible_architecture) }}"
-
 windows_exporter_install_dir: 'C:\Program Files\windows_exporter'
+
+# Options are given to the MSI, which writes them in the command line of the service (port left out when it is 9182)
+__windows_exporter_path: "{{ (__windows_exporter_service.services | default([], true) | first | default({})).path | default('', true) }}"
+__windows_exporter_current_port: >-
+  {{ __windows_exporter_path | regex_search('web\.listen-address[= ]"?[^ :]*:([0-9]+)', '\1') | default(['9182'], true) | first }}
+__windows_exporter_config_ok: >-
+  {{ __windows_exporter_current_port == windows_exporter_listen_port | string
+     and ('--collectors.enabled ' ~ windows_exporter_enabled_collectors ~ ' ') in (__windows_exporter_path ~ ' ') }}
+__windows_exporter_version_ok: >-
+  {{ (' version ' ~ windows_exporter_version ~ ' ') in
+     ((__windows_exporter_current.stdout | default('', true)) ~ (__windows_exporter_current.stderr | default('', true))) }}
+__windows_exporter_msi: >-
+  {{ __windows_exporter_tmp.path }}\{{ (windows_exporter_localmsi_path | length > 0) | ternary('windows_exporter.msi', windows_exporter_url | basename) }}

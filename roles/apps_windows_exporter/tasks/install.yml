@@ -1,56 +1,88 @@
 ---
 - name: "Check if windows_exporter is installed"
   ansible.windows.win_stat:
-    path: '{{ windows_exporter_install_dir }}'
+    path: '{{ windows_exporter_install_dir }}\windows_exporter.exe'
   register: windows_exporter_is_installed
 
+# Output is "windows_exporter, version 0.22.0 (branch: HEAD, revision: ...)"
 - name: "Gather installed windows_exporter version"
-  community.windows.win_file_version:
-    path: '{{ windows_exporter_install_dir }}\windows_exporter.exe'
+  ansible.windows.win_command: '"{{ windows_exporter_install_dir }}\windows_exporter.exe" --version'
+  register: __windows_exporter_current
   changed_when: false
-  register: windows_exporter_current_version_output
+  failed_when: false
+  check_mode: false
   when: windows_exporter_is_installed.stat.exists
 
-### Install from internet
-- name: "Install from internet"
-  when: windows_exporter_localmsi_path | length == 0
+- name: "Get service options"
+  ansible.windows.win_service_info:
+    name: windows_exporter
+  register: __windows_exporter_service
+
+- name: "Install windows_exporter"
+  when: not (__windows_exporter_version_ok | bool and __windows_exporter_config_ok | bool)
   block:
+    - name: "Create temporary directory"
+      ansible.windows.win_tempfile:
+        path: "{{ windows_exporter_download_dir }}"
+        state: directory
+        prefix: windows_exporter_
+      register: __windows_exporter_tmp
+      changed_when: false
+      check_mode: false
+
     - name: "Download windows_exporter package"
       ansible.windows.win_get_url:
         url: '{{ windows_exporter_url }}'
-        dest: "{{ windows_exporter_download_dir }}"
+        dest: '{{ __windows_exporter_tmp.path }}\{{ windows_exporter_url | basename }}'
+        checksum_url: "{{ windows_exporter_checksum_url | default(omit, true) }}"
+        checksum_algorithm: sha256
       register: _download_installer
       until: _download_installer is succeeded
       retries: 5
       delay: 2
+      changed_when: false
+      check_mode: false
+      when: windows_exporter_localmsi_path | length == 0
 
-    - name: "Install windows_exporter package"
-      ansible.windows.win_command: |
-        msiexec /i windows_exporter-{{ windows_exporter_version }}-{{ win_arch }}.msi
-        ENABLED_COLLECTORS="ad,adfs,cache,cpu,cpu_info,cs,container,dfsr,dhcp,dns,fsrmquota,iis,logical_disk,logon,memory,msmq,mssql,netframework_clrexceptions,netframework_clrinterop,netframework_clrjit,netframework_clrloading,netframework_clrlocksandthreads,netframework_clrmemory,netframework_clrremoting,netframework_clrsecurity,net,os,process,remote_fx,service,tcp,time,vmware"
-        TEXTFILE_DIR="C:\custom_metrics"
-        LISTEN_PORT="{{ windows_exporter_listen_port }}"
-      args:
-        chdir: "{{ windows_exporter_download_dir }}"
-      register: _installedwindows_exporter
-      notify: Remove installer msi package
-
-### Install from file
-- name: "Install from file"
-  when: windows_exporter_localmsi_path | length > 0
-  block:
     - name: "Copy windows_exporter package"
       ansible.windows.win_copy:
         src: '{{ windows_exporter_msi_path }}'
-        dest: "{{ windows_exporter_download_dir }}"
+        dest: '{{ __windows_exporter_tmp.path }}\windows_exporter.msi'
         remote_src: "{{ windows_exporter_msi_remote_src }}"
-      register: _windows_exporter_copied
+      changed_when: false
+      check_mode: false
+      when: windows_exporter_localmsi_path | length > 0
+
+    # The MSI ignores new options when the same version is already installed
+    - name: "Remove windows_exporter to change its options"
+      ansible.windows.win_package:
+        path: "{{ __windows_exporter_msi }}"
+        state: absent
+      when:
+        - __windows_exporter_version_ok | bool
+        - not __windows_exporter_config_ok | bool
 
     - name: "Install windows_exporter package"
-      ansible.windows.win_command: |
-        msiexec /i {{ _windows_exporter_copied.dest }}
-        ENABLED_COLLECTORS="ad,adfs,cache,cpu,cpu_info,cs,container,dfsr,dhcp,dns,fsrmquota,iis,logical_disk,logon,memory,msmq,mssql,netframework_clrexceptions,netframework_clrinterop,netframework_clrjit,netframework_clrloading,netframework_clrlocksandthreads,netframework_clrmemory,netframework_clrremoting,netframework_clrsecurity,net,os,process,remote_fx,service,tcp,time,vmware"
-        TEXTFILE_DIR="C:\custom_metrics"
-        LISTEN_PORT="{{ windows_exporter_listen_port }}"
-      register: _installedwindows_exporter
-      notify: Remove installer package
+      ansible.windows.win_package:
+        path: "{{ __windows_exporter_msi }}"
+        arguments: >-
+          ENABLED_COLLECTORS="{{ windows_exporter_enabled_collectors }}"
+          TEXTFILE_DIR="C:\custom_metrics"
+          LISTEN_PORT="{{ windows_exporter_listen_port }}"
+        state: present
+
+  always:
+    - name: "Remove temporary directory"
+      ansible.windows.win_file:
+        path: "{{ __windows_exporter_tmp.path }}"
+        state: absent
+      changed_when: false
+      check_mode: false
+      when: __windows_exporter_tmp.path is defined
+
+- name: "Ensure windows_exporter service is started"
+  ansible.windows.win_service:
+    name: windows_exporter
+    start_mode: auto
+    state: started
+  when: not ansible_check_mode or windows_exporter_is_installed.stat.exists
