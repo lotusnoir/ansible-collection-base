@@ -1,5 +1,5 @@
-# setup a single or list of public keys in the current users authorized_keys file
 ---
+# setup a single or list of public keys in the current users authorized_keys file
 - name: Get full path of .ssh directory
   ansible.windows.win_shell: $env:USERPROFILE + "\.ssh"
   changed_when: false

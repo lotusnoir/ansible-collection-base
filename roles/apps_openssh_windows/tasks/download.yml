@@ -1,8 +1,21 @@
 ---
+- name: Make sure the temporary path exists
+  ansible.windows.win_file:
+    path: '{{ openssh_windows_temp_path }}'
+    state: directory
+
+- name: Create temporary folder
+  ansible.windows.win_tempfile:
+    path: '{{ openssh_windows_temp_path }}'
+    state: directory
+    prefix: openssh_
+  register: pri_openssh_tmp
+  changed_when: false
+
 - name: Copy OpenSSH zip from {{ openssh_windows_zip_remote_src | ternary("local path", "Ansible controller") }}
   ansible.windows.win_copy:
     src: '{{ openssh_windows_zip_file }}'
-    dest: '{{ openssh_windows_temp_path }}\OpenSSH-Win.zip'
+    dest: '{{ pri_openssh_tmp.path }}\OpenSSH-Win.zip'
     remote_src: '{{ openssh_windows_zip_remote_src }}'
   when: openssh_windows_zip_file is defined
   ignore_errors: '{{ ansible_check_mode }}'  # File may not exist when in check mode
@@ -34,24 +47,29 @@
 - name: Download the Win32-OpenSSH zip
   ansible.windows.win_get_url:
     url: '{{ openssh_windows_url }}'
-    dest: '{{ openssh_windows_temp_path }}\OpenSSH-Win.zip'
-  when: openssh_windows_zip_file is not defined
+    dest: '{{ pri_openssh_tmp.path }}\OpenSSH-Win.zip'
+    checksum: '{{ openssh_windows_checksum | default(omit, true) }}'
+    checksum_algorithm: sha256
+  when:
+    - not ansible_check_mode
+    - openssh_windows_zip_file is not defined
 
 - name: Create temp zip output folder
   ansible.windows.win_file:
-    path: '{{ openssh_windows_temp_path }}\OpenSSH'
+    path: '{{ pri_openssh_tmp.path }}\OpenSSH'
     state: directory
+  when: not ansible_check_mode
 
 - name: Extract the Win32-OpenSSH zip to a temp folder
   community.windows.win_unzip:
-    src: '{{ openssh_windows_temp_path }}\OpenSSH-Win.zip'
-    dest: '{{ openssh_windows_temp_path }}\OpenSSH'
+    src: '{{ pri_openssh_tmp.path }}\OpenSSH-Win.zip'
+    dest: '{{ pri_openssh_tmp.path }}\OpenSSH'
     delete_archive: true
   when: not ansible_check_mode
 
 - name: Find parent folder that contains the sshd binary
   ansible.windows.win_find:
-    paths: '{{ openssh_windows_temp_path }}\OpenSSH'
+    paths: '{{ pri_openssh_tmp.path }}\OpenSSH'
     recurse: true
     file_type: file
     patterns:
@@ -77,7 +95,8 @@
     remote_src: true
   when: not ansible_check_mode
 
-- name: Delete temp zip output folder
+- name: Delete temporary folder
   ansible.windows.win_file:
-    path: '{{ openssh_windows_temp_path }}\OpenSSH'
+    path: '{{ pri_openssh_tmp.path }}'
     state: absent
+  changed_when: false

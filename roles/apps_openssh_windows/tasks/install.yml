@@ -29,4 +29,4 @@
 
 - name: Setup ssh server components
   ansible.builtin.include_tasks: service.yml
-  when: openssh_windows_setup_service
+  when: openssh_windows_setup_service | bool

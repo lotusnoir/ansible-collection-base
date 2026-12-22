@@ -12,7 +12,8 @@ galaxy_info:
         - "2019"
 
   galaxy_tags:
-    - nssm
+    - openssh
+    - ssh
     - windows
 
 dependencies: []

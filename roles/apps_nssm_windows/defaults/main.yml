@@ -2,3 +2,5 @@
 nssm_version: "2.24"
 nssm_pkg_name: "nssm-{{ nssm_version }}.zip"
 nssm_zip_url: "https://nssm.cc/release/{{ nssm_pkg_name }}"
+# SHA1 published on https://nssm.cc/download, known for 2.24 only: set it with another version, or empty to skip the check
+nssm_checksum: "{{ 'be7b3577c6e3a280e5106a9e9db5b3775931cefc' if nssm_version == '2.24' else '' }}"

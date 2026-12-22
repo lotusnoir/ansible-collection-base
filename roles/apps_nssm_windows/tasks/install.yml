@@ -4,36 +4,82 @@
     path: C:\Windows\System32\nssm.exe
   register: nssm_info
 
-- name: "Download and unarchive NSSM"
-  when: not nssm_info.stat.exists
+- name: "Get current version"
+  community.windows.win_file_version:
+    path: C:\Windows\System32\nssm.exe
+  register: __nssm_current
+  when: nssm_info.stat.exists
+
+# All the services wrapped by NSSM depend on this binary: it is never replaced by an older version
+- name: "Download and install NSSM"
+  when: >-
+    not nssm_info.stat.exists
+    or (__nssm_current.win_file_version.product_version | trim | default('0', true)) is version(nssm_version, '<')
   block:
     - name: "Create temporary directory to download NSSM"
       ansible.windows.win_tempfile:
         state: directory
         prefix: ansible-nssm
       register: nssm_temp_dir
+      changed_when: false
+      check_mode: false
 
     - name: "Download NSSM"
       ansible.windows.win_get_url:
         url: "{{ nssm_zip_url }}"
-        dest: "{{ nssm_temp_dir.path }}"
+        dest: "{{ nssm_temp_dir.path }}\\{{ nssm_pkg_name }}"
+        checksum: "{{ nssm_checksum | default(omit, true) }}"
+        checksum_algorithm: sha1
       register: __pkg_result
       retries: 12
       delay: 10
       until: __pkg_result is success
+      changed_when: false
+      check_mode: false
 
     - name: "Unarchive NSSM"
       community.windows.win_unzip:
         src: "{{ nssm_temp_dir.path }}\\{{ nssm_pkg_name }}"
         dest: "{{ nssm_temp_dir.path }}"
+      changed_when: false
+      check_mode: false
 
-    - name: "Copy file to windows system32 directory"
-      ansible.windows.win_copy:
-        src: "{{ nssm_temp_dir.path }}\\nssm-{{ nssm_version }}\\win64\\nssm.exe"
-        dest: C:\Windows\System32\
-        remote_src: true
+    # The nssm.exe of a running service cannot be overwritten but can be renamed:
+    # the services are not stopped, they use the new binary at their next start
+    - name: "Install nssm.exe"
+      ansible.windows.win_powershell:
+        script: |
+          [CmdletBinding(SupportsShouldProcess)]
+          param([String]$Source, [String]$Destination)
+          $ErrorActionPreference = 'Stop'
+          $old = $null
+          if ((Test-Path -LiteralPath $Destination) -and
+              (Get-FileHash -LiteralPath $Source).Hash -eq (Get-FileHash -LiteralPath $Destination).Hash) {
+            $Ansible.Changed = $false
+            return
+          }
+          if ($PSCmdlet.ShouldProcess($Destination, 'Install')) {
+            if (Test-Path -LiteralPath $Destination) {
+              $old = '{0}.{1:yyyyMMddHHmmss}.old' -f $Destination, (Get-Date)
+              Move-Item -LiteralPath $Destination -Destination $old
+            }
+            try {
+              Copy-Item -LiteralPath $Source -Destination $Destination
+            }
+            catch {
+              if ($old) { Move-Item -LiteralPath $old -Destination $Destination -Force }
+              throw
+            }
+          }
+        parameters:
+          Source: "{{ nssm_temp_dir.path }}\\nssm-{{ nssm_version }}\\win64\\nssm.exe"
+          Destination: C:\Windows\System32\nssm.exe
+
   always:
     - name: "Cleanup"
       ansible.windows.win_file:
         path: "{{ nssm_temp_dir.path }}"
         state: absent
+      changed_when: false
+      check_mode: false
+      when: nssm_temp_dir.path is defined

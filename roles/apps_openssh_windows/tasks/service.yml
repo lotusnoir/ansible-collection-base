@@ -67,7 +67,7 @@
     state: started
   when:
     - not ansible_check_mode
-    - not openssh_windows_skip_start
+    - not openssh_windows_skip_start | bool
   with_items:
     - sshd
     - ssh-agent

@@ -27,31 +27,20 @@
   community.windows.win_lineinfile:
     path: '{{ openssh_windows_install_path }}\sshd_config_default'
     line: "Subsystem  powershell  {{ openssh_windows_powershell_subsystem }} -sshs -NoLogo -NoProfile"
+    regexp: '^Subsystem\s+powershell\s+'
     state: present
     insertafter: "^# override default of no subsystems"
   when: openssh_windows_powershell_subsystem is defined
   ignore_errors: '{{ ansible_check_mode }}'
 
-- name: Det the localised name for the Administrators group
-  ansible.windows.win_shell: |
-    $bslash = [char]0x5C
-    $sid = New-Object -TypeName System.Security.Principal.SecurityIdentifier -ArgumentList "S-1-5-32-544"
-    ($sid.Translate([System.Security.Principal.NTAccount]).Value -split "$bslash$bslash")[1]
-  check_mode: false
-  register: pri_openssh_admin_name_raw
-  changed_when: false
-
-- name: Process admin name from raw win_shell output
-  ansible.builtin.set_fact:
-    pri_openssh_admin_name: '{{ pri_openssh_admin_name_raw.stdout | trim }}'
-
-- name: Ensure admin SSH block exists
+# The file ends with a "Match Group administrators" block which already points to
+# administrators_authorized_keys: this global value is for the other users
+- name: Set the sshd_config AuthorizedKeysFile value of standard users
   community.windows.win_lineinfile:
-    path: "{{ openssh_windows_install_path }}\\sshd_config_default"
-    regexp: '^AuthorizedKeysFile'
-    line: >-
-      {{ (openssh_windows_shared_admin_key | bool)
-         | ternary('AuthorizedKeysFile __PROGRAMDATA__/ssh/administrators_authorized_keys', omit) }}
+    path: '{{ openssh_windows_install_path }}\sshd_config_default'
+    line: "AuthorizedKeysFile\t.ssh/authorized_keys"
+    regexp: '^AuthorizedKeysFile\s+'
+    state: present
   when: openssh_windows_shared_admin_key | bool
   ignore_errors: '{{ ansible_check_mode }}'
 
