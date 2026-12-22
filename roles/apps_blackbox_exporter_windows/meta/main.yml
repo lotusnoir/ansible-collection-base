@@ -2,7 +2,7 @@
 galaxy_info:
   author: lotusnoir
   role_name: apps_blackbox_exporter_windows
-  description: "Installs and configures Prometheus Blackbox Exporter on Windows: downloads a release zip from GitHub, installs the binary under a dedicated directory, deploys the `blackbox.yml` probe modules configuration, and registers/starts it as a Windows service via NSSM."
+  description: "Installs Prometheus Blackbox Exporter on Windows from the GitHub release, deploys the probe modules configuration and runs it as a Windows service through NSSM."
   license: "Apache License, Version 2.0"
   min_ansible_version: "2.8"
 

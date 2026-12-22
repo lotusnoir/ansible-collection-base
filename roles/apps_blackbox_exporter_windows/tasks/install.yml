@@ -1,36 +1,81 @@
 ---
-- name: Assert Windows OS
-  ansible.builtin.assert:
-    that:
-      - ansible_facts.os_family == "Windows"
-    fail_msg: "This role supports Windows only"
-
 - name: Create installation directory
   ansible.windows.win_file:
     path: "{{ blackbox_exporter_install_dir }}"
     state: directory
 
-- name: Download Blackbox Exporter
-  ansible.windows.win_get_url:
-    url: "{{ blackbox_exporter_download_url }}"
-    dest: "{{ blackbox_exporter_install_dir }}\\blackbox_exporter.zip"
+- name: Check if blackbox_exporter is present
+  ansible.windows.win_stat:
+    path: "{{ blackbox_exporter_install_dir }}\\blackbox_exporter.exe"
+  register: __blackbox_exporter_stat
 
-- name: Unzip Blackbox Exporter
-  community.windows.win_unzip:
-    src: "{{ blackbox_exporter_install_dir }}\\blackbox_exporter.zip"
-    dest: "{{ blackbox_exporter_install_dir }}"
-    delete_archive: true
+- name: Get current version
+  ansible.windows.win_command: '"{{ blackbox_exporter_install_dir }}\blackbox_exporter.exe" --version'
+  register: __blackbox_exporter_current
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: __blackbox_exporter_stat.stat.exists
 
-- name: Move blackbox_exporter.exe to install directory
-  ansible.windows.win_copy:
-    src: "{{ blackbox_exporter_install_dir }}\\blackbox_exporter-{{ blackbox_exporter_version }}.windows-amd64\\blackbox_exporter.exe"
-    dest: "{{ blackbox_exporter_install_dir }}\\blackbox_exporter.exe"
-    remote_src: true
+# Output is "blackbox_exporter, version 0.27.0 (branch: HEAD, revision: ...)"
+- name: Download and install blackbox_exporter
+  when: >-
+    (' version ' ~ blackbox_exporter_version ~ ' ') not in
+    ((__blackbox_exporter_current.stdout | default('', true)) ~ (__blackbox_exporter_current.stderr | default('', true)))
+  block:
+    - name: Create temporary directory
+      ansible.windows.win_tempfile:
+        state: directory
+        prefix: blackbox_exporter_
+      register: __blackbox_exporter_tmp
+      changed_when: false
+      check_mode: false
 
-- name: Delete extracted Blackbox Exporter directory
-  ansible.windows.win_file:
-    path: "{{ blackbox_exporter_install_dir }}\\blackbox_exporter-{{ blackbox_exporter_version }}.windows-amd64"
-    state: absent
+    - name: Download archive
+      ansible.windows.win_get_url:
+        url: "{{ blackbox_exporter_download_url }}"
+        dest: "{{ __blackbox_exporter_tmp.path }}\\{{ blackbox_exporter_file }}"
+        checksum_url: "{{ blackbox_exporter_checksum_url | default(omit, true) }}"
+        checksum_algorithm: sha256
+      register: __blackbox_exporter_download
+      until: __blackbox_exporter_download is succeeded
+      retries: 3
+      delay: 5
+      changed_when: false
+      check_mode: false
+
+    - name: Extract archive
+      community.windows.win_unzip:
+        src: "{{ __blackbox_exporter_tmp.path }}\\{{ blackbox_exporter_file }}"
+        dest: "{{ __blackbox_exporter_tmp.path }}"
+      changed_when: false
+      check_mode: false
+
+    # Windows refuses to overwrite the .exe of a running service, it is started again below
+    - name: Stop the service before replacing the binary
+      ansible.windows.win_powershell:
+        script: |
+          param([String]$Name)
+          Get-Service -Name $Name -ErrorAction SilentlyContinue | Stop-Service -Force -ErrorAction Stop
+        parameters:
+          Name: "{{ blackbox_exporter_service_name }}"
+      when: __blackbox_exporter_stat.stat.exists
+
+    - name: Install binary
+      ansible.windows.win_copy:
+        src: "{{ __blackbox_exporter_tmp.path }}\\{{ blackbox_exporter_file | splitext | first }}\\blackbox_exporter.exe"
+        dest: "{{ blackbox_exporter_install_dir }}\\blackbox_exporter.exe"
+        remote_src: true
+      when: not ansible_check_mode or __blackbox_exporter_stat.stat.exists
+
+  always:
+    - name: Remove temporary directory
+      ansible.windows.win_file:
+        path: "{{ __blackbox_exporter_tmp.path }}"
+        state: absent
+      changed_when: false
+      check_mode: false
+      when: __blackbox_exporter_tmp.path is defined
 
 - name: Deploy blackbox configuration
   ansible.windows.win_template:
@@ -38,9 +83,12 @@
     dest: "{{ blackbox_exporter_install_dir }}\\blackbox.yml"
   notify: Restart blackbox exporter
 
-- name: "Create a new service with extra details"
+# win_nssm fails when the binary does not exist, which is the case in check mode on a new host
+- name: Create and start the service
   community.windows.win_nssm:
-    name: blackbox-exporter
-    application: '{{ blackbox_exporter_install_dir }}\\blackbox_exporter.exe'
-    arguments: '--config.file="{{ blackbox_exporter_install_dir }}\\blackbox.yml" --web.listen-address="{{ blackbox_exporter_listen_address }}"'
+    name: "{{ blackbox_exporter_service_name }}"
+    application: '{{ blackbox_exporter_install_dir }}\blackbox_exporter.exe'
+    arguments: '--config.file="{{ blackbox_exporter_install_dir }}\blackbox.yml" --web.listen-address="{{ blackbox_exporter_listen_address }}"'
     state: started
+  when: not ansible_check_mode or __blackbox_exporter_stat.stat.exists
+  notify: Restart blackbox exporter
