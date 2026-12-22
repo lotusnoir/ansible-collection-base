@@ -1,80 +1,112 @@
 ---
-- name: "Get user info for {{ item }}"
+- name: "Get user info for {{ __atuin_user }}"
   ansible.builtin.getent:
     database: passwd
-    key: "{{ item }}"
+    key: "{{ __atuin_user }}"
 
-- name: "Ensure config directory exists"
-  ansible.builtin.file:
-    path: "{{ ansible_facts.getent_passwd[item][4] }}/.config/atuin"
-    owner: "{{ item }}"
-    state: directory
-    mode: "0750"
-
-- name: "Configure"
-  ansible.builtin.template:
-    dest: "{{ ansible_facts.getent_passwd[item][4] }}/.config/atuin/config.toml"
-    src: config.toml.j2
-    owner: "{{ item }}"
-    mode: "0640"
-
-- name: "Download bash-preexec.sh for bash if needed"
-  ansible.builtin.get_url:
-    url: "https://raw.githubusercontent.com/rcaloras/bash-preexec/master/bash-preexec.sh"
-    dest: "{{ ansible_facts.getent_passwd[item][4] }}/.bash-preexec.sh"
-    mode: "0644"
-  when: ansible_env.SHELL is search('bash')
-
-- name: "Add source of bash-preexec.sh to .bashrc"
-  ansible.builtin.lineinfile:
-    path: "{{ ansible_facts.getent_passwd[item][4] }}/.bashrc"
-    line: "[[ -f ~/.bash-preexec.sh ]] && source ~/.bash-preexec.sh"
-    mode: "0640"
-    insertafter: EOF
-  when: ansible_env.SHELL is search('bash')
-
-- name: Ensure Atuin init is in .zshrc if zsh is present
-  ansible.builtin.lineinfile:
-    path: "{{ ansible_facts.getent_passwd[item][4] }}/.zshrc"
-    line: 'eval "$(atuin init zsh)"'
-    mode: "0640"
-    insertafter: EOF
-    create: true
-  when: ansible_env.SHELL is search('zsh')
-
-- name: Add Atuin init to .bashrc
-  ansible.builtin.lineinfile:
-    path: "{{ ansible_facts.getent_passwd[item][4] }}/.bashrc"
-    line: 'eval "$(atuin init bash)"'
-    mode: "0640"
-    insertafter: EOF
-  when: ansible_env.SHELL is search('bash')
-
-- name: Add Atuin init to fish config if present
+- name: "Configure atuin for {{ __atuin_user }}"
+  vars:
+    __atuin_passwd: "{{ ansible_facts.getent_passwd[__atuin_user] }}"
+    __atuin_gid: "{{ __atuin_passwd[2] }}"
+    __atuin_home: "{{ __atuin_passwd[4] }}"
+    # Login shell of the configured user, not the one running Ansible
+    __atuin_shell: "{{ __atuin_passwd[5] | basename }}"
+    __atuin_history_files:
+      bash: .bash_history
+      zsh: .zsh_history
+      fish: .local/share/fish/fish_history
   block:
+    - name: Ensure config directory exists
+      ansible.builtin.file:
+        path: "{{ __atuin_home }}/.config/atuin"
+        owner: "{{ __atuin_user }}"
+        group: "{{ __atuin_gid }}"
+        state: directory
+        mode: "0750"
+
+    - name: Configure
+      ansible.builtin.template:
+        src: config.toml.j2
+        dest: "{{ __atuin_home }}/.config/atuin/config.toml"
+        owner: "{{ __atuin_user }}"
+        group: "{{ __atuin_gid }}"
+        mode: "0640"
+
+    # force: false only creates a missing file, an existing one keeps its content and rights
+    - name: Ensure shell rc file exists
+      ansible.builtin.copy:
+        content: ""
+        dest: "{{ __atuin_home }}/.{{ __atuin_shell }}rc"
+        owner: "{{ __atuin_user }}"
+        group: "{{ __atuin_gid }}"
+        mode: "0644"
+        force: false
+      when: __atuin_shell in ['bash', 'zsh']
+
+    - name: Download bash-preexec.sh
+      ansible.builtin.get_url:
+        url: "https://raw.githubusercontent.com/rcaloras/bash-preexec/{{ atuin_client_bash_preexec_version }}/bash-preexec.sh"
+        checksum: "{{ atuin_client_bash_preexec_checksum }}"
+        dest: "{{ __atuin_home }}/.bash-preexec.sh"
+        owner: "{{ __atuin_user }}"
+        group: "{{ __atuin_gid }}"
+        mode: "0644"
+      register: __atuin_preexec
+      until: __atuin_preexec is succeeded
+      retries: 3
+      delay: 5
+      when: __atuin_shell == 'bash'
+
+    - name: Add bash-preexec.sh to .bashrc
+      ansible.builtin.lineinfile:
+        path: "{{ __atuin_home }}/.bashrc"
+        line: "[[ -f ~/.bash-preexec.sh ]] && source ~/.bash-preexec.sh"
+        insertafter: EOF
+      when:
+        - __atuin_shell == 'bash'
+        - not (ansible_check_mode and __atuin_preexec is changed)
+
+    - name: Add atuin init to shell rc file
+      ansible.builtin.lineinfile:
+        path: "{{ __atuin_home }}/.{{ __atuin_shell }}rc"
+        line: 'eval "$(atuin init {{ __atuin_shell }})"'
+        insertafter: EOF
+      when:
+        - __atuin_shell in ['bash', 'zsh']
+        - not (ansible_check_mode and __atuin_preexec is changed)
+
     - name: Check if fish config exists
       ansible.builtin.stat:
-        path: "{{ ansible_facts.getent_passwd[item][4] }}/.config/fish/config.fish"
-      register: fish_config
+        path: "{{ __atuin_home }}/.config/fish/config.fish"
+      register: __atuin_fish_config
 
-    - name: Ensure Atuin is initialized in fish config
+    - name: Add atuin init to fish config
       ansible.builtin.lineinfile:
-        path: "{{ fish_config.stat.path }}"
+        path: "{{ __atuin_home }}/.config/fish/config.fish"
         regexp: 'atuin init fish \| source'
         line: "    atuin init fish | source"
         insertafter: "if status is-interactive"
-        mode: "0640"
-        state: present
-      when: fish_config.stat.exists
+      when: __atuin_fish_config.stat.exists
 
-- name: Import bash history into Atuin
-  become: true
-  become_user: "{{ item }}"
-  ansible.builtin.shell: atuin import bash
-  args:
-    executable: /bin/bash
-  environment:
-    HOME: "{{ ansible_facts.getent_passwd[item][4] }}"
-  changed_when: false
-  failed_when: false
-  when: not atuin_stat.stat.exists
+    - name: Check if shell history exists
+      ansible.builtin.stat:
+        path: "{{ __atuin_home }}/{{ __atuin_history_files[__atuin_shell] }}"
+      register: __atuin_history
+      when: __atuin_shell in __atuin_history_files
+
+    # Only once per user: skipped as soon as the atuin database exists
+    - name: Import shell history into atuin
+      ansible.builtin.command:
+        argv:
+          - runuser
+          - -u
+          - "{{ __atuin_user }}"
+          - --
+          - "{{ atuin_client_bin_dir }}/atuin"
+          - import
+          - "{{ __atuin_shell }}"
+        chdir: "{{ __atuin_home }}"
+        creates: "{{ atuin_client_db_path | regex_replace('^~', __atuin_home) }}"
+      environment:
+        HOME: "{{ __atuin_home }}"
+      when: __atuin_history.stat.exists | default(false)

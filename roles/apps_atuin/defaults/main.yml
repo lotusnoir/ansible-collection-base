@@ -1,12 +1,16 @@
 ---
-atuin_client_version: "18.6.1"
+atuin_client_version: "18.29.0"
 atuin_client_users: []
 
 # Where to store the atuin binary
 atuin_client_bin_dir: /usr/local/bin
 
-# Which binary to download: gnu or musl (only available for x86_64 at the moment, Feb 2024)
-atuin_client_libc_variant: gnu
+# Which binary to download: musl (static, runs on every distribution) or gnu (needs a recent glibc)
+atuin_client_libc_variant: musl
+
+# bash-preexec release used by the bash integration, change both together
+atuin_client_bash_preexec_version: "0.7.0"
+atuin_client_bash_preexec_checksum: "sha256:33de4e70ee84981d46e7d8a0e3105f1dd9affc9c4178594446cd96e7ef3b2752"
 
 ## where to store your database, default is your system data directory
 atuin_client_db_path: "~/.local/share/atuin/history.db"

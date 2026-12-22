@@ -1,53 +1,74 @@
 ---
-- name: "Check if atuin is present"
+- name: Check if atuin is present
   ansible.builtin.stat:
     path: "{{ atuin_client_bin_dir }}/atuin"
-  register: atuin_stat
+  register: __atuin_stat
 
-- name: "Get current version"
-  when: atuin_stat.stat.exists
+# A binary that cannot run (wrong libc) reports no version and is replaced
+- name: Get current version
+  ansible.builtin.command:
+    argv:
+      - "{{ atuin_client_bin_dir }}/atuin"
+      - --version
+  register: __atuin_version
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: __atuin_stat.stat.exists
+
+# Output is "atuin 18.6.1", followed by the commit hash on recent releases
+- name: Download and install atuin
+  when: (__atuin_version.stdout | default('', true)).split()[1:2] != [atuin_client_version]
   block:
-    - name: "Get current version"
-      ansible.builtin.command:
-        argv:
-          - "{{ atuin_client_bin_dir }}/atuin"
-          - --version
-      register: version_output
+    - name: Create temporary directory
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: atuin_
+      register: __atuin_tmp
       changed_when: false
       check_mode: false
 
-    - name: "Store detected version for later"
-      ansible.builtin.set_fact:
-        detected_version: "{{ version_output.stdout | split | last }}"
+    - name: Download archive
+      ansible.builtin.get_url:
+        url: "{{ atuin_client_release_url }}/{{ atuin_client_artifact }}"
+        checksum: "sha256:{{ atuin_client_release_url }}/{{ atuin_client_artifact }}.sha256"
+        dest: "{{ __atuin_tmp.path }}/{{ atuin_client_artifact }}"
+        mode: "0600"
+      register: __atuin_download
+      until: __atuin_download is succeeded
+      retries: 3
+      delay: 5
+      changed_when: false
+      check_mode: false
 
-- name: Download and install new binary, if needed, for new atuin
-  when: not atuin_stat.stat.exists or (atuin_client_version != detected_version)
-  block:
-    - name: "Extract sources"
+    - name: Extract archive
       ansible.builtin.unarchive:
-        src: https://github.com/atuinsh/atuin/releases/download/v{{ atuin_client_version }}/{{ atuin_client_artifact }}
+        src: "{{ __atuin_tmp.path }}/{{ atuin_client_artifact }}"
         remote_src: true
-        dest: "/tmp"
-        include: "atuin-{{ ansible_architecture }}-unknown-linux-{{ atuin_client_libc_variant }}/atuin"
-        owner: root
-        group: root
-        mode: "0755"
+        dest: "{{ __atuin_tmp.path }}"
+      changed_when: false
+      check_mode: false
 
-    - name: "Copy binary"
+    - name: Install binary
       ansible.builtin.copy:
-        src: /tmp/atuin-{{ ansible_architecture }}-unknown-linux-{{ atuin_client_libc_variant }}/atuin
-        dest: "{{ atuin_client_bin_dir }}"
+        src: "{{ __atuin_tmp.path }}/{{ atuin_client_artifact | replace('.tar.gz', '') }}/atuin"
+        dest: "{{ atuin_client_bin_dir }}/atuin"
         remote_src: true
         owner: root
         group: root
         mode: "0755"
 
-    - name: "Clean"
+  always:
+    - name: Remove temporary directory
       ansible.builtin.file:
-        path: /tmp/atuin-{{ ansible_architecture }}-unknown-linux-{{ atuin_client_libc_variant }}
+        path: "{{ __atuin_tmp.path }}"
         state: absent
+      changed_when: false
+      check_mode: false
+      when: __atuin_tmp.path is defined
 
-- name: "Configure users"
+- name: Configure users
   ansible.builtin.include_tasks: users.yml
   loop: "{{ atuin_client_users }}"
-  when: atuin_client_users is defined
+  loop_control:
+    loop_var: __atuin_user

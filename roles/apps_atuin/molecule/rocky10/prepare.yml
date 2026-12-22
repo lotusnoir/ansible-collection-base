@@ -20,3 +20,18 @@
         state: started
         enabled: true
       when: ansible_facts.os_family == 'RedHat' and (ansible_facts.distribution_major_version | int) >= 9
+
+    - name: Create test users
+      ansible.builtin.user:
+        name: "atuin_{{ item }}"
+        shell: "/bin/{{ item }}"
+      loop: [bash, zsh]
+
+    - name: Create test history
+      ansible.builtin.copy:
+        content: "echo atuin_molecule\n"
+        dest: "/home/atuin_{{ item }}/.{{ item }}_history"
+        owner: "atuin_{{ item }}"
+        group: "atuin_{{ item }}"
+        mode: "0600"
+      loop: [bash, zsh]

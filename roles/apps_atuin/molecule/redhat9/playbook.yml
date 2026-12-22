@@ -16,3 +16,7 @@
     - name: Include role
       ansible.builtin.include_role:
         name: ansible-apps_atuin
+      vars:
+        atuin_client_users:
+          - atuin_bash
+          - atuin_zsh

@@ -13,13 +13,23 @@
 
 ## Description
 
-Installs the Atuin client (a SQLite-backed, searchable shell history replacement for bash/zsh/fish) by downloading a release tarball from GitHub, and configures it per-user: `config.toml`, shell init hooks (bash/zsh/fish), bash-preexec setup for bash, and an initial import of existing bash history into Atuin.
+Installs the Atuin client (a SQLite-backed, searchable shell history replacement for bash/zsh/fish) by downloading a release tarball from GitHub, and configures it per-user: `config.toml`, shell init hooks (bash/zsh/fish), bash-preexec setup for bash, and an initial import of existing shell history into Atuin.
 
-Supports Ubuntu (focal, jammy, noble, resolute), Debian (bullseye, bookworm, trixie), Rocky/OracleLinux/RedHat (8, 9, 10). Downloads the Atuin release tarball matching `atuin_client_version` from GitHub (`atuinsh/atuin` releases), extracting only the `atuin` binary for the detected `ansible_architecture` and `atuin_client_libc_variant` (gnu or musl), and installs it to `atuin_client_bin_dir`. Installation is skipped if the binary is already present and `atuin --version` already matches `atuin_client_version`. For each entry in `atuin_client_users`, the role then creates `~/.config/atuin`, renders `config.toml` from `templates/config.toml.j2` (covering the full range of Atuin client settings), wires up shell integration (bash via bash-preexec + `atuin init bash` in `.bashrc`, zsh via `atuin init zsh` in `.zshrc`, fish via a line inserted into `config.fish` if present — each only if the corresponding shell matches `ansible_env.SHELL`), and imports the user's existing bash history into Atuin on first run only.
+Downloads the Atuin release tarball matching `atuin_client_version` from GitHub (`atuinsh/atuin` releases), checks its SHA256 and installs the `atuin` binary to `atuin_client_bin_dir`. Installation is skipped if `atuin --version` already matches `atuin_client_version`. For each entry in `atuin_client_users`, the role then renders `~/.config/atuin/config.toml`, adds the shell integration matching the login shell of the user (bash via bash-preexec and `.bashrc`, zsh via `.zshrc`, fish via `config.fish` if present), and imports the existing shell history on first run only.
 
 ## Requirements
 
 none
+
+## Supported platforms
+
+| OS | Versions |
+|----|----------|
+| Ubuntu | jammy, noble, resolute |
+| Debian | bullseye, bookworm, trixie |
+| Rocky | 8, 9, 10 |
+| OracleLinux | 8, 9, 10 |
+| RedHat | 8, 9, 10 |
 
 ## Role variables
 
@@ -31,13 +41,15 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 |----------|---------|--------------|
 | `atuin_client_version` | `18.6.1` | Atuin release version to download and install (used to build the GitHub release URL and compared against the installed binary's reported version). |
 | `atuin_client_bin_dir` | `/usr/local/bin` | Directory where the atuin binary is installed/expected — used for both the pre-install existence/version check and the final binary location. |
-| `atuin_client_libc_variant` | `gnu` | Which release build to download: `gnu` or `musl` (only x86_64 builds available for both as of Feb 2024). Must be set to `musl` explicitly for musl-based or older distributions (see molecule playbook for the detection logic used in tests). |
+| `atuin_client_libc_variant` | `musl` | Which release build to download: `musl` (static, runs on every supported distribution) or `gnu` (needs a recent glibc: 2.39 for atuin 18.29.0). |
+| `atuin_client_bash_preexec_version` | `0.7.0` | bash-preexec release downloaded for bash users. |
+| `atuin_client_bash_preexec_checksum` | `sha256:33de4e70…` | Checksum of `bash-preexec.sh`, to change together with `atuin_client_bash_preexec_version`. |
 
 ### Users
 
 | Variable | Default | Description |
 |----------|---------|--------------|
-| `atuin_client_users` | `[]` | List of system usernames for which Atuin should be configured (config.toml, shell hooks, bash history import). Installing the binary happens regardless of this list; per-user configuration (tasks/users.yml) is skipped entirely if left empty. |
+| `atuin_client_users` | `[]` | List of system usernames for which Atuin should be configured (config.toml, shell hooks, history import). Installing the binary happens regardless of this list; per-user configuration (tasks/users.yml) is skipped entirely if left empty. |
 
 ### Configuration (config.toml, one per user in atuin_client_users)
 
@@ -81,23 +93,19 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 | `atuin_client_common_subcommands` | `[cargo, go, git, npm, yarn, pnpm, kubectl]` | Commands for which the subcommand is considered for statistics (e.g. `kubectl get` vs just `kubectl`). |
 | `atuin_client_common_prefix` | `[sudo]` | Command prefixes stripped and ignored for statistics. |
 
-atuin_client_artifact (vars/main.yml, internal): release tarball file name, built from ansible_architecture and atuin_client_libc_variant (`atuin-{{ ansible_architecture }}-unknown-linux-{{ atuin_client_libc_variant }}.tar.gz`), used to compose the GitHub download URL in tasks/install.yml. Not meant to be overridden directly.
+Internal variables (`vars/main.yml`): `atuin_client_release_url` and `atuin_client_artifact`, used to build the download URL.
 
 ### Notes
 
-> Idempotent on the binary install: tasks/install.yml skips the whole download/extract/copy block when the binary is already present at atuin_client_bin_dir and `atuin --version` already reports atuin_client_version — there is no atuin_install_force-style override in this role.
+> `atuin_client_users` is empty by default: only the binary is installed, without configuration nor shell integration.
 >
-> atuin_client_libc_variant (gnu/musl) is not auto-detected by the role itself: it must be set correctly per OS/version, otherwise the download URL points to a non-existent or incompatible archive. The molecule playbook.yml shows the detection logic needed (musl for Debian bullseye, RedHat-family major version 8, and Ubuntu 20).
+> The shell integration follows the login shell of each user (`/etc/passwd`). Missing `.bashrc` or `.zshrc` files are created, existing ones keep their owner and mode.
 >
-> atuin_client_users defaults to an empty list: with no entry, only the atuin binary gets installed system-wide — no config.toml, no shell integration, for anyone.
+> The history import runs once per user, as long as the Atuin database (`atuin_client_db_path`) does not exist.
 >
-> Shell integration (bash-preexec, .bashrc/.zshrc hooks, fish config) is applied based on ansible_env.SHELL at play time (the user's default login shell), not on which shells are actually installed/used — a user with a non-matching SHELL env var won't get hooks for a shell they do use interactively.
+> The archive is checked against the SHA256 file published with the release; its signature is not verified.
 >
-> The initial `atuin import bash` run is executed only once, gated on the binary not having pre-existed (`when: not atuin_stat.stat.exists`) — so it never re-imports history on subsequent runs, and is skipped entirely if atuin was already installed before this role's first run on a host.
->
-> No GPG/signature verification is performed on the downloaded GitHub release tarball.
->
-> The 'Restart atuin service' handler only acts if an `atuin.service` systemd unit actually exists on the host (via service_facts) — the role itself does not create or manage any systemd service for atuin, which is a per-user CLI tool, not a daemon; this handler is effectively unused unless something else manages such a unit.
+> Changing `atuin_client_libc_variant` alone does not replace an installed binary that works and already has the right version.
 >
 
 ## Generated files layout
@@ -114,14 +122,7 @@ atuin_client_artifact (vars/main.yml, internal): release tarball file name, buil
 
 | Tag | Scope |
 |-----|-------|
-| `always` | Entire role (check.yml, OS vars loading, install.yml, success run flag) — no granular tags defined in this role. |
-
-## Handlers
-
-| Handler | Description |
-|---------|--------------|
-| `Gather service facts` | Collects ansible_facts.services, used right before the restart handler to check whether an atuin systemd service exists. |
-| `Restart atuin service` | Restarts the atuin service, but only if ansible_facts.services["atuin.service"] is defined — a no-op in the default setup since this role does not create any atuin systemd unit itself. |
+| `always` | Entire role (check.yml, install.yml, success run flag) — no granular tags defined in this role. |
 
 ## Examples
 
@@ -135,11 +136,10 @@ Default behavior: install the atuin binary system-wide, without configuring any 
   gather_facts: true
   roles:
     - role: ansible-apps_atuin # or lotusnoir.base.apps_atuin
-vars: {}
-
+  vars: {}
 ```
 
-Install the binary and configure Atuin (config.toml, shell hooks, bash history import) for two existing system users.
+Install the binary and configure Atuin (config.toml, shell hooks, history import) for two existing system users.
 
 ```yaml
 ---
@@ -149,14 +149,13 @@ Install the binary and configure Atuin (config.toml, shell hooks, bash history i
   gather_facts: true
   roles:
     - role: ansible-apps_atuin # or lotusnoir.base.apps_atuin
-vars:
+  vars:
     atuin_client_users:
       - philippe
       - deploy
-
 ```
 
-Force the musl build, required on distributions without a compatible glibc for the gnu release (e.g. Debian bullseye, RHEL-family 8, Ubuntu 20).
+Install another Atuin release.
 
 ```yaml
 ---
@@ -166,9 +165,8 @@ Force the musl build, required on distributions without a compatible glibc for t
   gather_facts: true
   roles:
     - role: ansible-apps_atuin # or lotusnoir.base.apps_atuin
-vars:
-    atuin_client_libc_variant: musl
-
+  vars:
+    atuin_client_version: "18.29.0"
 ```
 
 Point Atuin at a self-hosted sync server instead of the default api.atuin.sh, with fuzzy search and a longer preview height.
@@ -181,7 +179,7 @@ Point Atuin at a self-hosted sync server instead of the default api.atuin.sh, wi
   gather_facts: true
   roles:
     - role: ansible-apps_atuin # or lotusnoir.base.apps_atuin
-vars:
+  vars:
     atuin_client_users:
       - philippe
     atuin_client_sync_address: "https://atuin.example.org"
