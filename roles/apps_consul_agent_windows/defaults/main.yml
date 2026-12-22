@@ -8,9 +8,14 @@ consul_win_bin_path: "{{ consul_win_install_path }}"
 consul_win_version: "1.16.1"
 consul_win_pkg: "consul_{{ consul_win_version }}_windows_amd64.zip"
 consul_win_zip_url: "https://releases.hashicorp.com/consul/{{ consul_win_version }}/{{ consul_win_pkg }}"
+# SHA256 list used to check the archive, empty to skip the check (mirror without this file)
+consul_win_checksum_url: "{{ consul_win_zip_url | dirname }}/consul_{{ consul_win_version }}_SHA256SUMS"
 
-# Config file
+# Config file, consul does not start without at least a data_dir
 consul_win_client_configuration: ""
 
-# systemd
+# config.d/<key>.json files, the value is the content of the file
+consul_win_agent_config_d: {}
+
+# Extra arguments of the service
 consul_win_agent_systemd_args: ""

@@ -3,3 +3,8 @@
   ansible.builtin.command:
     cmd: newaliases
   changed_when: false
+
+- name: Restart systemd-logind
+  ansible.builtin.systemd:
+    name: systemd-logind
+    state: restarted

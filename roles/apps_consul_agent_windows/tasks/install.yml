@@ -15,46 +15,101 @@
     - "{{ consul_win_configd_path }}"
     - "{{ consul_win_bin_path }}"
 
+# The configuration may hold the gossip key and ACL tokens: only SYSTEM and Administrators can read it
+# (SIDs do not depend on the Windows language)
+- name: "Give access to the configuration to SYSTEM and Administrators"
+  ansible.windows.win_acl:
+    path: "{{ consul_win_configd_path }}"
+    user: "{{ item }}"
+    rights: FullControl
+    type: allow
+    state: present
+    inherit: ContainerInherit, ObjectInherit
+    propagation: None
+  loop:
+    - S-1-5-18
+    - S-1-5-32-544
+  when: not ansible_check_mode
+
+- name: "Remove inherited access to the configuration"
+  ansible.windows.win_acl_inheritance:
+    path: "{{ consul_win_configd_path }}"
+    reorganize: false
+    state: absent
+  when: not ansible_check_mode
+
 - name: "Check if consul already installed"
   ansible.windows.win_stat:
     path: "{{ consul_win_bin_path }}\\consul.exe"
   register: consul_info
 
+- name: "Get current version"
+  ansible.windows.win_command: '"{{ consul_win_bin_path }}\consul.exe" version'
+  register: __consul_win_current
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: consul_info.stat.exists
+
+# The first line of the output is "Consul v1.16.1"
 - name: "Download and unarchive"
-  when: not consul_info.stat.exists
+  when: (__consul_win_current.stdout_lines | default([''], true) | first | trim) != 'Consul v' ~ consul_win_version
   block:
     - name: "Create temporary directory to download binary"
       ansible.windows.win_tempfile:
         state: directory
         prefix: ansible-consul
       register: consul_temp_dir
+      changed_when: false
+      check_mode: false
 
     - name: "Download Binary"
       ansible.windows.win_get_url:
         url: "{{ consul_win_zip_url }}"
         dest: "{{ consul_temp_dir.path }}\\{{ consul_win_pkg }}"
+        checksum_url: "{{ consul_win_checksum_url | default(omit, true) }}"
+        checksum_algorithm: sha256
+      register: __consul_win_download
+      until: __consul_win_download is succeeded
+      retries: 3
+      delay: 5
+      changed_when: false
+      check_mode: false
 
+    - name: "Unarchive binary"
+      community.windows.win_unzip:
+        src: "{{ consul_temp_dir.path }}\\{{ consul_win_pkg }}"
+        dest: "{{ consul_temp_dir.path }}"
+      changed_when: false
+      check_mode: false
+
+    # Windows refuses to overwrite the .exe of a running service, it is started again below
     - name: "Stop service if exist"
       ansible.windows.win_powershell:
-        script: if (Get-Service -Name Consul-service) {Stop-service -Name Consul-service}
+        script: Get-Service -Name Consul-service -ErrorAction SilentlyContinue | Stop-Service -Force -ErrorAction Stop
+      when: consul_info.stat.exists
 
-    - name: "Unarchive and install binary"
-      win_unzip:
-        src: "{{ consul_temp_dir.path }}\\{{ consul_win_pkg }}"
-        dest: "{{ consul_win_bin_path }}"
+    - name: "Install binary"
+      ansible.windows.win_copy:
+        src: "{{ consul_temp_dir.path }}\\consul.exe"
+        dest: "{{ consul_win_bin_path }}\\consul.exe"
+        remote_src: true
+      when: not ansible_check_mode or consul_info.stat.exists
 
   always:
     - name: "Cleanup"
       ansible.windows.win_file:
         path: "{{ consul_temp_dir.path }}"
         state: absent
+      changed_when: false
+      check_mode: false
+      when: consul_temp_dir.path is defined
 
 - name: "Create config.d configuration"
   ansible.windows.win_template:
     src: consul_config_d.json.j2
     dest: "{{ consul_win_configd_path }}\\{{ item }}.json"
-  with_items:
-    "{{ consul_win_agent_config_d }}"
+  loop: "{{ consul_win_agent_config_d | list }}"
   notify: Restart consul
 
 - name: "Create configuration"
@@ -63,10 +118,12 @@
     dest: "{{ consul_win_configd_path }}\\consul.hcl"
   notify: Restart consul
 
+# win_nssm fails when the binary does not exist, which is the case in check mode on a new host
 - name: "Create a new service with extra details"
   community.windows.win_nssm:
     name: Consul-service
     application: "{{ consul_win_bin_path }}\\consul.exe"
     arguments: "agent -config-dir={{ consul_win_configd_path }} {{ consul_win_agent_systemd_args }}"
     state: started
+  when: not ansible_check_mode or consul_info.stat.exists
   notify: Restart consul

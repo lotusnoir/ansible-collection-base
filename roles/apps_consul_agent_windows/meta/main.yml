@@ -2,7 +2,7 @@
 galaxy_info:
   author: lotusnoir
   role_name: apps_consul_agent_windows
-  description: "Installs and configures a HashiCorp Consul agent on Windows: downloads a release zip from the official HashiCorp releases site, extracts consul.exe, deploys the HCL main config and optional JSON config.d service definitions, and registers/starts it as a Windows service via NSSM."
+  description: "Installs a HashiCorp Consul agent on Windows from the official release, deploys its configuration and runs it as a Windows service through NSSM."
   license: "Apache License, Version 2.0"
   min_ansible_version: "2.8"
 

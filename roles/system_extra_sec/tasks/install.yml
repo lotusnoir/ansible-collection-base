@@ -44,17 +44,6 @@
   when: extra_sec_issue_update | bool
   tags: [issue]
 
-- name: Set password encryption method to yescrypt
-  ansible.builtin.lineinfile:
-    path: /etc/login.defs
-    regexp: '^ENCRYPT_METHOD'
-    line: 'ENCRYPT_METHOD    YESCRYPT'
-    state: present
-  when:
-    - extra_sec_encrypt_method_update | bool
-    - ansible_facts.os_family == "Debian" or (ansible_facts.os_family == "RedHat" and (ansible_facts.distribution_major_version | int) >= 9)
-  tags: [password_policy]
-
 - name: Ensure rounds are set on pam_unix.so password line (Debian)
   ansible.builtin.lineinfile:
     path: /etc/pam.d/common-password
@@ -213,3 +202,49 @@
   with_items:
     - '{{ files_found.stdout_lines }}'
   when: extra_sec_systemmap_perm
+
+- name: Ensure GPG check Enabled for Local Packages (dnf)
+  when: extra_sec_dnf_localpkg_gpgcheck
+  block:
+    - name: Check stats of dnf
+      ansible.builtin.stat:
+        path: /etc/dnf/dnf.conf
+      register: pkg
+
+    - name: Check if config file of dnf is a symlink
+      ansible.builtin.set_fact:
+        pkg_config_file_symlink: '{{ pkg.stat.lnk_target if pkg.stat.lnk_target is match("^/.*")
+          else "/etc/dnf/dnf.conf" | dirname ~ "/" ~ pkg.stat.lnk_target }}'
+      when: pkg.stat.lnk_target is defined
+
+    - name: Ensure GPG check Enabled for Local Packages (dnf)
+      community.general.ini_file:
+        dest: '{{ pkg_config_file_symlink |  default("/etc/dnf/dnf.conf") }}'
+        section: main
+        option: localpkg_gpgcheck
+        value: 1
+        no_extra_spaces: true
+        create: true
+        mode: 420
+
+- name: Add extra security settings to logind.conf
+  ansible.builtin.lineinfile:
+    path: /etc/systemd/logind.conf
+    regexp: "^{{ item.split('=')[0] }}="
+    line: "{{ item }}"
+    state: present
+  loop: "{{ extra_sec_rhel_logind }}"
+  when: extra_sec_rhel_logind | length > 0
+  notify: Restart systemd-logind
+
+- name: Ensure login.defs security parameters are set correctly
+  ansible.builtin.lineinfile:
+    path: /etc/login.defs
+    regexp: '^#?\s*{{ item.name }}\s*\S*\s*$'
+    line: "{{ item.name }}\t{{ item.value }}"
+    state: present
+  loop: "{{ extra_sec_login_defs_settings }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: extra_sec_login_defs_settings | length > 0
+  tags: [password_policy]

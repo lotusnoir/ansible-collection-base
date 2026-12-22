@@ -3,3 +3,4 @@
   ansible.windows.win_service:
     name: Consul-service
     state: restarted
+  when: not ansible_check_mode

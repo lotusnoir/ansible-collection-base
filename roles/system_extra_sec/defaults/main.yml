@@ -23,9 +23,6 @@ extra_sec_at_allow_content: |
 extra_sec_issue_update: false
 extra_sec_issue_content: "Authorized uses only. All activity may be monitored and reported.\n"
 
-## Ensure YESCRYPT in login.def
-extra_sec_encrypt_method_update: false
-
 ## Add secure
 extra_sec_pam_rounds_update: false
 extra_sec_pam_rounds: 11
@@ -52,3 +49,14 @@ extra_sec_delete_lib_sysctld_content: false
 
 # chmod 600 to /boot/System.map*
 extra_sec_systemmap_perm: false
+
+extra_sec_dnf_localpkg_gpgcheck: false
+extra_sec_rhel_logind: []
+#  - StopIdleSessionSec=600
+
+extra_sec_login_defs_settings: []
+#  - name: ENCRYPT_METHOD
+#    value: YESCRYPT
+#
+#  - name: PASS_MIN_LEN
+#    value: "15"
