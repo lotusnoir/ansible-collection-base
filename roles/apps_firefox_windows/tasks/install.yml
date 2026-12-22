@@ -4,46 +4,62 @@
     path: "C:\\Program Files\\Mozilla Firefox\\firefox.exe"
   register: firefox_info
 
+- name: "Get current version"
+  community.windows.win_file_version:
+    path: "C:\\Program Files\\Mozilla Firefox\\firefox.exe"
+  register: __firefox_current
+  when: firefox_info.stat.exists
+
+# Firefox updates itself: only an older version is replaced, a newer one is kept
 - name: "Download and install"
-  when: not firefox_info.stat.exists
+  when: >-
+    not firefox_info.stat.exists
+    or (__firefox_url_version | length > 0
+        and __firefox_current.win_file_version.product_version | default('0', true) is version(__firefox_url_version, '<'))
   block:
-    - name: Créer le répertoire temporaire
-      ansible.windows.win_file:
-        path: C:\\temp
+    - name: "Create temporary directory"
+      ansible.windows.win_tempfile:
         state: directory
-    
+        prefix: firefox_
+      register: __firefox_tmp
+      changed_when: false
+      check_mode: false
+
+    - name: "Get release checksums"
+      ansible.windows.win_uri:
+        url: "{{ __firefox_checksum_url }}"
+        return_content: true
+      register: __firefox_checksums
+      until: __firefox_checksums is succeeded
+      retries: 3
+      delay: 5
+      check_mode: false
+      when: __firefox_url_version | length > 0
+
+    # Without checksum list (custom url), the file is not checked
     - name: "Download Firefox"
       ansible.windows.win_get_url:
         url: "{{ firefox_url }}"
-        dest: C:\\temp\\firefox.msi
-        force: yes
-    
-    - name: "Extract Firefox Product ID from MSI"
-      ansible.windows.win_shell: |
-        $msi = "C:\\temp\\firefox.msi"
-        $installer = New-Object -ComObject WindowsInstaller.Installer
-        $database = $installer.GetType().InvokeMember(
-          "OpenDatabase",
-          "InvokeMethod",
-          $null,
-          $installer,
-          @($msi, 0)
-        )
-        $view = $database.OpenView("SELECT Value FROM Property WHERE Property='ProductCode'")
-        $view.Execute()
-        $record = $view.Fetch()
-        $record.StringData(1)
-      register: firefox_product_id
+        dest: "{{ __firefox_tmp.path }}\\firefox.msi"
+        checksum: "{{ __firefox_checksum if __firefox_url_version | length > 0 else omit }}"
+        checksum_algorithm: sha256
+      register: __firefox_download
+      until: __firefox_download is succeeded
+      retries: 3
+      delay: 5
       changed_when: false
-    
+      check_mode: false
+
     - name: "Install Firefox"
       ansible.windows.win_package:
-        path: C:\\temp\\firefox.msi
-        product_id: "{{ firefox_product_id.stdout | trim }}"
+        path: "{{ __firefox_tmp.path }}\\firefox.msi"
         state: present
-      when: firefox_product_id.stdout | trim != ""
-    
+
+  always:
     - name: "Clean"
       ansible.windows.win_file:
-        path: C:\\temp
+        path: "{{ __firefox_tmp.path }}"
         state: absent
+      changed_when: false
+      check_mode: false
+      when: __firefox_tmp.path is defined

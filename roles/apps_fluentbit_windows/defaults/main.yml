@@ -1,11 +1,10 @@
 ---
-### Install mode
-# fluentbit_install_mode: "repo" #or build
-# fluentbit_nofile_limit: '262144'
-# fluentbit_install_dir: '/etc/fluent-bit'
-## when build
-# fluentbit_version: "2.1.9"
-# fluentbit_binary_name: '/usr/local/bin/fluent-bit'
+### Install
+# Not fluentbit_version, which is used by the Linux role
+fluentbit_win_version: "2.1.10"
+fluentbit_win_url: "https://packages.fluentbit.io/windows/fluent-bit-{{ fluentbit_win_version }}-win64.exe"
+# SHA256 file used to check the installer, empty to skip the check (mirror without this file)
+fluentbit_win_checksum_url: "{{ fluentbit_win_url }}.sha256"
 
 ### Config file
 fluentbit_log_dir: "/var/log/fluentbit"

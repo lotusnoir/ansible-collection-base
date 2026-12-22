@@ -1,46 +1,92 @@
 ---
 - name: "Ensure directories exist"
   ansible.windows.win_file:
-    path: C:\fluent-bit\conf\conf.d
+    path: "{{ item }}"
     state: directory
+  loop:
+    - C:\fluent-bit\conf\conf.d
+    - "{{ fluentbit_log_dir }}"
 
-- name: "Download"
-  ansible.windows.win_get_url:
-    url: https://releases.fluentbit.io/2.1/fluent-bit-2.1.10-win64.exe
-    dest: C:\fluent-bit\install-fluent-bit.exe
+- name: "Check if fluent-bit is present"
+  ansible.windows.win_stat:
+    path: C:\fluent-bit\bin\fluent-bit.exe
+  register: __fluentbit_win_stat
 
-- name: "Install"
-  ansible.windows.win_powershell:
-    script: Start-Process -Wait -FilePath "c:\fluent-bit\install-fluent-bit.exe" -ArgumentList "/S /D=c:\fluent-bit"
+- name: "Get current version"
+  ansible.windows.win_command: C:\fluent-bit\bin\fluent-bit.exe --version
+  register: __fluentbit_win_current
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: __fluentbit_win_stat.stat.exists
+
+# The first line of the output is "Fluent Bit v2.1.10"
+- name: "Download and install"
+  when: (__fluentbit_win_current.stdout_lines | default([''], true) | first | trim) != 'Fluent Bit v' ~ fluentbit_win_version
+  block:
+    - name: "Create temporary directory"
+      ansible.windows.win_tempfile:
+        state: directory
+        prefix: fluentbit_
+      register: __fluentbit_win_tmp
+      changed_when: false
+      check_mode: false
+
+    - name: "Download"
+      ansible.windows.win_get_url:
+        url: "{{ fluentbit_win_url }}"
+        dest: "{{ __fluentbit_win_tmp.path }}\\install-fluent-bit.exe"
+        checksum_url: "{{ fluentbit_win_checksum_url | default(omit, true) }}"
+        checksum_algorithm: sha256
+      register: __fluentbit_win_download
+      until: __fluentbit_win_download is succeeded
+      retries: 3
+      delay: 5
+      changed_when: false
+      check_mode: false
+
+    # The installer cannot replace the .exe of a running service, it is started again below
+    - name: "Stop the service before the installation"
+      ansible.windows.win_powershell:
+        script: Get-Service -Name fluent-bit -ErrorAction SilentlyContinue | Stop-Service -Force -ErrorAction Stop
+      when: __fluentbit_win_stat.stat.exists
+
+    # NSIS installer: /D must be the last argument, without quotes
+    - name: "Install"
+      ansible.windows.win_command: '"{{ __fluentbit_win_tmp.path }}\install-fluent-bit.exe" /S /D=C:\fluent-bit'
+
+  always:
+    - name: "Remove temporary directory"
+      ansible.windows.win_file:
+        path: "{{ __fluentbit_win_tmp.path }}"
+        state: absent
+      changed_when: false
+      check_mode: false
+      when: __fluentbit_win_tmp.path is defined
 
 - name: "Create config file fluent-bit.conf"
   ansible.windows.win_template:
     src: fluent-bit-windows.conf.j2
     dest: C:\fluent-bit\conf\fluent-bit.conf
+  notify: Restart fluent-bit
 
 - name: "Create parser file parsers.conf"
   ansible.windows.win_template:
     src: parsers.conf.j2
     dest: C:\fluent-bit\conf\parsers.conf
+  notify: Restart fluent-bit
 
+# The conf.d include must match at least one file
 - name: Create empty conf file
-  ansible.windows.win_file:
-    path: C:\fluent-bit\conf\conf.d\empty.conf
-    state: touch
+  ansible.windows.win_copy:
+    content: ""
+    dest: C:\fluent-bit\conf\conf.d\empty.conf
+    force: false
 
-- name: "Create service"
-  ansible.windows.win_powershell:
-    script: |
-      New-Service fluent-bit `
-        -BinaryPathName "c:\fluent-bit\bin\fluent-bit.exe -c c:\fluent-bit\conf\fluent-bit.conf" `
-        -StartupType Automatic `
-        -ErrorAction Continue
-
-      Set-ItemProperty `
-        -Path "HKLM:\SYSTEM\CurrentControlSet\Services\fluent-bit" `
-        -Name "ImagePath" `
-        -Value "c:\fluent-bit\bin\fluent-bit.exe -c c:\fluent-bit\conf\fluent-bit.conf"
-
-- name: "Restart service"
-  ansible.windows.win_powershell:
-    script: Restart-Service fluent-bit
+- name: "Create and start service"
+  ansible.windows.win_service:
+    name: fluent-bit
+    path: c:\fluent-bit\bin\fluent-bit.exe -c c:\fluent-bit\conf\fluent-bit.conf
+    start_mode: auto
+    state: started
+  notify: Restart fluent-bit

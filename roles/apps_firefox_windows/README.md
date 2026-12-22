@@ -13,13 +13,18 @@
 
 ## Description
 
-Installs Mozilla Firefox on Windows: downloads a localized MSI from the official Mozilla CDN, extracts the MSI ProductCode via the Windows Installer COM API, and installs it idempotently through win_package.
+Installs Mozilla Firefox on Windows from the MSI published by Mozilla.
 
-Declared to support only Windows 2019 (galaxy_info.platforms). As with other Windows-only Axione/lotusnoir roles, tasks/check.yml (the shared distribution-support assertion) is explicitly skipped when ansible_os_family == "Windows" — there is no actual runtime validation of the target OS. tasks/install.yml first checks whether C:\Program Files\Mozilla Firefox\firefox.exe already exists; if not, it creates a temp directory, downloads the MSI from firefox_url, uses a PowerShell script (WindowsInstaller.Installer COM object) to read the ProductCode property directly from the downloaded MSI's embedded database, installs it via ansible.windows.win_package using that extracted product_id, then removes the temp directory.
+Downloads the MSI given by `firefox_url`, checks its SHA256 and installs it when Firefox is missing or older than the version found in the URL.
 
 ## Requirements
+- Collections `ansible.windows` and `community.windows`
 
-none
+## Supported platforms
+
+| OS | Versions |
+|----|----------|
+| Windows | 2019 |
 
 ## Role variables
 
@@ -29,27 +34,21 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 | Variable | Default | Description |
 |----------|---------|--------------|
-| `firefox_url` | `https://download-installer.cdn.mozilla.net/pub/firefox/releases/146.0.1/win64/fr/Firefox%20Setup%20146.0.1.msi` | Full download URL of the Firefox MSI installer — version, architecture (win64) and locale (fr) are all baked into this single URL rather than being separate variables; override the whole URL to change version, architecture or locale. |
+| `firefox_url` | Firefox 146.0.1, win64, fr | URL of the MSI: version, architecture and locale are all part of it. |
 
-None — the role has a single variable (firefox_url), no vars/ directory and no OS-specific loading (Windows-only role).
+Internal variables (`vars/main.yml`): version, checksum list and file name are deduced from `firefox_url`.
 
 ### Notes
 
-> tasks/check.yml (the distribution-support assertion shared with other Axione/lotusnoir roles) is skipped entirely when ansible_os_family == "Windows" (see tasks/main.yml) — there is no actual runtime validation that the target is Windows 2019 specifically.
+> Firefox updates itself: a version newer than the one of `firefox_url` is kept.
 >
-> firefox_url bundles version, architecture and locale into a single hardcoded URL (146.0.1, win64, fr) — there is no firefox_version/firefox_arch/firefox_locale variable; bumping the version or switching locale/architecture requires overriding the entire URL.
+> The version and the checksum list (`SHA256SUMS`) are deduced from the Mozilla layout `.../releases/<version>/<platform>/<locale>/<file>`. With any other URL the file is not checked, and an installed Firefox is never upgraded.
 >
-> Idempotence is presence-only: install.yml only checks whether firefox.exe already exists (win_stat) — it does not compare the installed version against firefox_url's version, so bumping firefox_url on a host where Firefox is already installed will not trigger a reinstall/upgrade.
+> A mirror using the same layout must also provide `releases/<version>/SHA256SUMS`.
 >
-> The ProductCode is extracted dynamically from the downloaded MSI itself via a PowerShell COM call (WindowsInstaller.Installer) rather than being hardcoded — this makes the role resilient to Mozilla changing ProductCodes between releases, as long as firefox_url is updated.
+> Any Windows release is accepted (only 2019 is declared), other systems skip the role. The role needs the facts `distribution` and `os_family`.
 >
-> No signature/checksum verification is performed on the downloaded MSI from Mozilla's CDN.
->
-> No systemd/Windows service is managed by this role — Firefox is a desktop application, not a background service, so there is no handler and no start/enable step.
->
-> Requires ansible.windows (win_stat, win_file, win_get_url, win_shell, win_package) — not declared as a dependency in meta/main.yml (dependencies: []).
->
-> molecule/default likely runs on Debian/Linux-family docker images (consistent with sibling Windows-only roles in this namespace), not Windows — CI testing for this role's actual target platform does not appear exercised in that case.
+> Not covered by CI: the Molecule scenarios run on Linux, where the role is skipped.
 >
 
 ## Generated files layout
@@ -63,35 +62,29 @@ C:\Program Files\Mozilla Firefox\firefox.exe
 
 | Tag | Scope |
 |-----|-------|
-| `always` | Entire role (check skipped on Windows, OS vars loading, install.yml, success run flag) — no granular tags defined in this role. |
+| `always` | Entire role (check.yml, install.yml) — no granular tags defined in this role. |
 
 ## Examples
 
-Default behavior: install the pinned French win64 Firefox 146.0.1 release from the official Mozilla CDN.
+Install the default release.
 
 ```yaml
 ---
-- hosts: apps_firefox_windows
-  become: true
-  become_method: sudo
+- hosts: windows
   gather_facts: true
   roles:
-    - role: ansible-apps_firefox_windows # or lotusnoir.base.apps_firefox_windows
-vars: {}
-
+    - role: ansible-apps_firefox_windows
 ```
 
-Install a different version/locale/architecture by overriding the full download URL.
+Install another version and locale.
 
 ```yaml
 ---
-- hosts: apps_firefox_windows
-  become: true
-  become_method: sudo
+- hosts: windows
   gather_facts: true
   roles:
-    - role: ansible-apps_firefox_windows # or lotusnoir.base.apps_firefox_windows
-vars:
+    - role: ansible-apps_firefox_windows
+  vars:
     firefox_url: "https://download-installer.cdn.mozilla.net/pub/firefox/releases/145.0/win64/en-US/Firefox%20Setup%20145.0.msi"
 ```
 

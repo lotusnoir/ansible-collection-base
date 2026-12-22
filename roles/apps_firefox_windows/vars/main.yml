@@ -1,0 +1,12 @@
+---
+# Mozilla layout: .../releases/<version>/<platform>/<locale>/<file>, with .../releases/<version>/SHA256SUMS
+__firefox_url_regex: '^(.*/releases/([0-9.]+)[^/]*)/([^/]+/[^/]+/[^/]+)$'
+# Empty when firefox_url does not follow this layout
+__firefox_url_version: "{{ firefox_url | regex_search(__firefox_url_regex, '\\2') | default([''], true) | first }}"
+__firefox_checksum_url: "{{ firefox_url | regex_replace(__firefox_url_regex, '\\1') }}/SHA256SUMS"
+__firefox_checksum_file: "{{ firefox_url | regex_replace(__firefox_url_regex, '\\3') | urldecode }}"
+# Lines are "<sha256>  win64/fr/Firefox Setup 146.0.1.msi"
+__firefox_checksum: >-
+  {{ __firefox_checksums.content.splitlines()
+     | select('search', '\s' ~ (__firefox_checksum_file | regex_escape) ~ '$')
+     | first | split | first }}
