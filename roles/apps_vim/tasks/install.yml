@@ -10,8 +10,8 @@
     name: "{{ item }}"
     state: present
   register: __pkg_result
-  retries: 12
-  delay: 10
+  retries: 3
+  delay: 5
   until: __pkg_result is success
   loop: "{{ _vim_packages }}"
   when: not __installed_bin.stat.exists
@@ -27,6 +27,17 @@
     mode: '0644'
     owner: root
     group: root
+
+- name: "Install pathogen requirements"
+  ansible.builtin.package:
+    name: "{{ item }}"
+    state: present
+  register: __pkg_result
+  retries: 3
+  delay: 5
+  until: __pkg_result is success
+  loop: "{{ _vim_package_pathogen }}"
+  when: vim_pathogen_install
 
 - name: "Create pathogen.vim file"
   ansible.builtin.template:
