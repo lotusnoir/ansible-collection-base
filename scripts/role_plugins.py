@@ -34,14 +34,15 @@ def main():
     root = role.parent.parent
     names = set()
 
-    # The files of a previous synchronization, the role may have removed them
-    for old in root.glob(f"plugins/filter/{role.name}__*.py"):
+    # The files of a previous synchronization, the role may have removed them.
+    # "_role_" and not "_": system_interfaces must not match system_interfaces_alias. Galaxy refuses "__".
+    for old in root.glob(f"plugins/filter/{role.name}_role_*.py"):
         old.unlink()
 
     for plugin in sorted((role / "filter_plugins").glob("*.py")):
         source = plugin.read_text(encoding="utf-8")
         names |= {n for n in filter_names(source) if re.search(rf"\bdef {n}\b", source)}
-        target = root / "plugins" / "filter" / f"{role.name}__{plugin.name}"
+        target = root / "plugins" / "filter" / f"{role.name}_role_{plugin.name}"
         target.parent.mkdir(parents=True, exist_ok=True)
         plugin.rename(target)
 
