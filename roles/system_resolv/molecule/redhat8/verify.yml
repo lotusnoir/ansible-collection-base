@@ -1,0 +1,11 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  gather_subset: ['!all', network]
+  any_errors_fatal: true
+  tasks:
+    - name: Check the server
+      ansible.builtin.command:
+        argv: [grep, -qE, '^nameserver 127.0.0.1', /etc/resolv2.conf]
+      changed_when: false

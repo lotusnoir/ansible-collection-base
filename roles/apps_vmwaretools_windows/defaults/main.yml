@@ -1,6 +1,9 @@
 ---
 ### Install
 vmwaretools_download_url: "https://packages.vmware.com/tools/releases/11.1.1/windows/x64/VMware-tools-11.1.1-16303738-x86_64.exe"
+vmwaretools_install_origin: internet  # or local
+# if vmwaretools_install_origin: local, file on the controller
+vmwaretools_local_files: "~/Downloads/shared-files/{{ role_path | basename }}/{{ vmwaretools_download_url | basename }}"
 
 ### config
 vmwaretools_primary_int_subnet: "172."

@@ -21,6 +21,16 @@ Supports Ubuntu (focal, jammy, noble, resolute), Debian (buster, bullseye, bookw
 
 none
 
+## Supported platforms
+
+| OS | Versions |
+|----|----------|
+| Ubuntu | jammy, noble, resolute |
+| Debian | bullseye, bookworm, trixie |
+| Rocky | 8, 9, 10 |
+| OracleLinux | 8, 9, 10 |
+| RedHat | 8, 9, 10 |
+
 ## Role variables
 
 See [variables](/defaults/main.yml) for the full list with raw defaults.
@@ -56,7 +66,7 @@ No internal/OS-specific variables are loaded for this role (no `vars/*.yml` file
 
 ## Generated files layout
 
-```
+```text
 /etc/resolv.conf                                    (rendered, only if resolv_nameservers is non-empty)
 /etc/NetworkManager/conf.d/90-dns-none.conf         (only if resolv_networkmanager_disable_dns and NetworkManager present)
 /var/cache/ansible/<role_name>                      (success run flag, Debian/RedHat only, when success_run_flag is true)
@@ -80,14 +90,7 @@ Default usage — role runs but changes nothing (safe to include everywhere).
   become_method: sudo
   gather_facts: true
   roles:
-    - role: ansible-system_resolv # or lotusnoir.base.system_resolv
-- hosts: system_resolv
-    become: true
-    become_method: sudo
-    gather_facts: true
-    roles:
-      - role: ansible-system_resolv
-
+    - role: ansible-system_resolv
 ```
 
 Fully static DNS configuration, removing resolvconf management.
@@ -100,7 +103,7 @@ Fully static DNS configuration, removing resolvconf management.
   gather_facts: true
   roles:
     - role: ansible-system_resolv # or lotusnoir.base.system_resolv
-vars:
+  vars:
     resolv_resolvconf_remove: true
     resolv_nameservers:
       - "127.0.0.1"
@@ -113,7 +116,6 @@ vars:
       - "timeout:2"
       - "attempts:1"
       - "rotate"
-
 ```
 
 Static DNS on a host managed by NetworkManager (disables its DNS plugin to prevent overwrite).
@@ -126,7 +128,7 @@ Static DNS on a host managed by NetworkManager (disables its DNS plugin to preve
   gather_facts: true
   roles:
     - role: ansible-system_resolv # or lotusnoir.base.system_resolv
-vars:
+  vars:
     resolv_networkmanager_disable_dns: true
     resolv_nameservers:
       - "10.0.0.1"

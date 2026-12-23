@@ -1,0 +1,13 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  gather_subset: ['!all', network]
+  any_errors_fatal: true
+  tasks:
+    - name: Read the target of the dbus machine-id
+      ansible.builtin.command: readlink /var/lib/dbus/machine-id
+      register: __dbus_machine_id
+      changed_when: false
+      failed_when: __dbus_machine_id.stdout != '/etc/machine-id'
+      when: ansible_facts.os_family == 'Debian'

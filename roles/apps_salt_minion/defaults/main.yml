@@ -7,7 +7,7 @@ salt_minion_pkg_name: "salt-minion"
 # Used for boostrap and src only: repo installs the latest version
 # due to breaking changes https://saltproject.io/blog/salt-project-package-repo-migration-and-guidance/
 # older version than 3006.* can't be installed via bootstrap or repo, use src mode instead
-salt_minion_version: "3006.1"
+salt_minion_version: "3008.7"
 
 ## install src
 salt_minion_packages:
@@ -25,6 +25,20 @@ salt_minion_packages:
 salt_minion_tgz: "salt-{{ salt_minion_version }}.tar.gz"
 salt_minion_tgz_url: "https://github.com/saltstack/salt/releases/download/v{{ salt_minion_version }}/{{ salt_minion_tgz }}"
 salt_minion_temp_dir: /tmp
+
+## Sources of the methods src and bootstrap
+salt_minion_install_origin: internet  # or local
+# if salt_minion_install_origin: local, files on the controller
+salt_minion_local_files: "~/Downloads/shared-files/{{ role_path | basename }}/{{ salt_minion_tgz }}"
+salt_minion_bootstrap_local_files: "~/Downloads/shared-files/{{ role_path | basename }}/bootstrap-salt.sh"
+salt_minion_bootstrap_url: "https://github.com/saltstack/salt-bootstrap/releases/latest/download/bootstrap-salt.sh"
+# Arguments of bootstrap-salt.sh, example for a mirror: "-R mirror.example.net/saltproject"
+salt_minion_bootstrap_options: ""
+
+## install repo
+salt_minion_repo_key_url: "https://packages.broadcom.com/artifactory/api/security/keypair/SaltProjectKey/public"
+salt_minion_repo_deb_url: "https://packages.broadcom.com/artifactory/saltproject-deb/"
+salt_minion_repo_rpm_url: "https://packages.broadcom.com/artifactory/saltproject-rpm/"
 
 # Install with master interaction
 salt_master_ip: 10.1.2.3

@@ -7,10 +7,18 @@ atuin_client_bin_dir: /usr/local/bin
 
 # Which binary to download: musl (static, runs on every distribution) or gnu (needs a recent glibc)
 atuin_client_libc_variant: musl
+atuin_client_release_url: "https://github.com/atuinsh/atuin/releases/download/v{{ atuin_client_version }}"
+atuin_client_artifact: "atuin-{{ ansible_facts.architecture }}-unknown-linux-{{ atuin_client_libc_variant }}.tar.gz"
+atuin_client_install_origin: internet  # or local
+# if atuin_client_install_origin: local, file on the controller
+atuin_client_local_files: "~/Downloads/shared-files/{{ role_path | basename }}/{{ atuin_client_artifact }}"
 
 # bash-preexec release used by the bash integration, change both together
 atuin_client_bash_preexec_version: "0.7.0"
 atuin_client_bash_preexec_checksum: "sha256:33de4e70ee84981d46e7d8a0e3105f1dd9affc9c4178594446cd96e7ef3b2752"
+atuin_client_bash_preexec_url: "https://raw.githubusercontent.com/rcaloras/bash-preexec/{{ atuin_client_bash_preexec_version }}/bash-preexec.sh"
+# if atuin_client_install_origin: local, file on the controller
+atuin_client_bash_preexec_local_files: "~/Downloads/shared-files/{{ role_path | basename }}/bash-preexec.sh"
 
 ## where to store your database, default is your system data directory
 atuin_client_db_path: "~/.local/share/atuin/history.db"

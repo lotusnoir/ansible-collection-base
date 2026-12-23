@@ -1,8 +1,13 @@
 ---
 ### Install
 vim_pathogen_install: false
-# vim_pathogen_install_origin: internet  # or local
-# vim_pathogen_plugins_local_files: "~/Downloads/shared-files/{{ role_path | basename }}/pathogen_plugins"
+vim_pathogen_install_origin: internet  # or local
+# internet: server of the plugins, to replace with a mirror which keeps the same paths (<owner>/<plugin>)
+vim_pathogen_plugins_base_url: "https://github.com"
+vim_pathogen_url: "https://raw.githubusercontent.com/tpope/vim-pathogen/{{ _vim_pathogen_commit }}/autoload/pathogen.vim"
+# local: folder of the controller with one archive per plugin (nerdtree.tar.gz, vim-airline.tar.gz...), as given by
+# https://github.com/<owner>/<plugin>/archive/HEAD.tar.gz, and pathogen.vim (RedHat family)
+vim_pathogen_plugins_local_files: "~/Downloads/shared-files/{{ role_path | basename }}/pathogen_plugins"
 
 vim_pathogen_dir: /usr/share/vim/addons
 vim_default_pathogen_plugins_install: false

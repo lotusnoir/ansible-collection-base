@@ -1,0 +1,20 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  gather_subset: ['!all', network]
+  any_errors_fatal: true
+  tasks:
+    - name: "Verify tasks"
+      block:
+
+        - name: Get current IPv4 addresses on all interfaces
+          ansible.builtin.command: ip -4 addr show
+          register: __ip_addr_output
+          changed_when: false
+
+        - name: Validate alias addresses are configured
+          ansible.builtin.assert:
+            that:
+              - "'10.99.0.1/24' in __ip_addr_output.stdout"
+            fail_msg: "One or more expected alias addresses are missing from 'ip addr show'"

@@ -1,0 +1,9 @@
+---
+- name: "Add interfaces alias ips"
+  ansible.builtin.template:
+    src: interfaces_alias.j2
+    dest: /etc/network/interfaces.d/interfaces_alias
+    owner: root
+    group: root
+    mode: '0644'
+  notify: "Restart interfaces alias"

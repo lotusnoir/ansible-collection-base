@@ -5,6 +5,8 @@
   tags:
     - deploy
     - scripts
+  vars:
+    __textfile_exporters_dir: "{{ __textfile_exporters_tmp.path }}/{{ inventory_hostname }}"
   block:
     - name: "Create temporary directory locally"
       ansible.builtin.tempfile:
@@ -34,29 +36,45 @@
       changed_when: false
       check_mode: false
 
-    - name: "Remove git metadata"
+    - name: "Create the directory of the host"
       ansible.builtin.file:
-        path: "{{ __textfile_exporters_tmp.path }}/git/{{ __index }}/.git"
-        state: absent
-      loop: "{{ textfile_exporters_urls }}"
-      loop_control:
-        index_var: __index
+        path: "{{ __textfile_exporters_dir }}"
+        state: directory
+        mode: "0755"
       delegate_to: localhost
       become: false
-      run_once: true
       changed_when: false
       check_mode: false
 
-    # The last repository wins when several have a file of the same name
+    # The last source wins when several have a file of the same name, the local folders come after the repositories.
+    # cp: the copy module needs about one second per file
     - name: "Gather the files of the host"
-      ansible.builtin.copy:
-        src: "{{ __textfile_exporters_tmp.path }}/git/{{ __index }}/"
-        dest: "{{ __textfile_exporters_tmp.path }}/{{ inventory_hostname }}/"
-        mode: "0755"
-        directory_mode: "0755"
-      loop: "{{ textfile_exporters_urls }}"
+      ansible.builtin.command:
+        argv: [cp, -R, "{{ item | expanduser }}/.", "{{ __textfile_exporters_dir }}/"]
+      loop: "{{ __repositories + textfile_exporters_local_files }}"
       loop_control:
-        index_var: __index
+        label: "{{ item | basename }}"
+      vars:
+        __repositories: "{{ range(textfile_exporters_urls | length) | map('regex_replace', '^', __textfile_exporters_tmp.path ~ '/git/') | list }}"
+      delegate_to: localhost
+      become: false
+      changed_when: false
+      check_mode: false
+
+    - name: "Remove git metadata"
+      ansible.builtin.file:
+        path: "{{ __textfile_exporters_dir }}/.git"
+        state: absent
+      delegate_to: localhost
+      become: false
+      changed_when: false
+      check_mode: false
+
+    - name: "Make the scripts executable"
+      ansible.builtin.file:
+        path: "{{ __textfile_exporters_dir }}"
+        mode: "0755"
+        recurse: true
       delegate_to: localhost
       become: false
       changed_when: false
@@ -71,7 +89,7 @@
           {{ item.content }}
         mode: "{{ item.mode | default('0755') }}"
       vars:
-        __file: "{{ item.name | replace(textfile_exporters_install, __textfile_exporters_tmp.path ~ '/' ~ inventory_hostname, 1) }}"
+        __file: "{{ item.name | replace(textfile_exporters_install, __textfile_exporters_dir, 1) }}"
       loop: "{{ textfile_exporters_content }}"
       when:
         - item.name.startswith(textfile_exporters_install ~ '/')
@@ -84,7 +102,7 @@
 
     - name: "Copy textfile exporter scripts remotely"
       ansible.builtin.copy:
-        src: "{{ __textfile_exporters_tmp.path }}/{{ inventory_hostname }}/"
+        src: "{{ __textfile_exporters_dir }}/"
         dest: "{{ textfile_exporters_install }}/"
         owner: root
         group: root

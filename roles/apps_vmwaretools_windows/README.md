@@ -18,6 +18,7 @@ Installs VMware Tools on Windows virtual machines and configures the network ada
 On VMware virtual machines only, installs VMware Tools silently when they are missing (all features except shared folders), then finds the network adapter of the primary subnet and deploys `tools.conf`.
 
 ## Requirements
+
 - Collection `ansible.windows`
 
 ## Supported platforms
@@ -30,11 +31,18 @@ On VMware virtual machines only, installs VMware Tools silently when they are mi
 
 See [variables](/defaults/main.yml) for the full list with raw defaults.
 
+### Source of the files
+
+| Variable | Default | Description |
+|----------|---------|--------------|
+| `vmwaretools_install_origin` | `internet` | `internet`: download, `local`: copy the file from the controller. |
+| `vmwaretools_local_files` | see defaults | File on the controller, used when `vmwaretools_install_origin` is `local`. Its checksum is not verified. |
+
 ### Install
 
 | Variable | Default | Description |
 |----------|---------|--------------|
-| `vmwaretools_download_url` | VMware Tools 11.1.1 (x64) | URL of the installer, see https://packages.vmware.com/tools/releases/. |
+| `vmwaretools_download_url` | VMware Tools 11.1.1 (x64) | URL of the installer, see <https://packages.vmware.com/tools/releases/>. |
 
 ### Configuration
 
@@ -62,7 +70,7 @@ The fact `private_interface` holds the name of the adapter found, or an empty st
 
 ## Generated files layout
 
-```
+```text
 C:\Program Files\VMware\VMware Tools\
 C:\ProgramData\VMware\VMware Tools\tools.conf
 

@@ -1,0 +1,53 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  gather_subset: ['!all', network]
+  any_errors_fatal: true
+  tasks:
+    - name: Check pwquality
+      ansible.builtin.command:
+        argv: [grep, -qE, '^minlen = 16', /etc/security/pwquality.conf]
+      changed_when: false
+
+    - name: Check cron.allow
+      ansible.builtin.command:
+        argv: [grep, -qE, '^root$', /etc/cron.allow]
+      changed_when: false
+
+    - name: Check at.allow
+      ansible.builtin.command:
+        argv: [grep, -qE, '^root$', /etc/at.allow]
+      changed_when: false
+
+    - name: Check the login message
+      ansible.builtin.command:
+        argv: [grep, -qE, '^Authorized uses only', /etc/issue]
+      changed_when: false
+
+    - name: Check the pam rounds
+      ansible.builtin.command:
+        argv: [grep, -qE, 'pam_unix.so.* rounds=11', "{{ '/etc/pam.d/common-password' if ansible_facts.os_family == 'Debian' else '/etc/pam.d/system-auth' }}"]
+      changed_when: false
+
+    - name: Check the permissions of the home directory
+      ansible.builtin.command: 'stat -c %a /home/extrasectestuser'
+      register: __check
+      changed_when: false
+      failed_when: __check.stdout[-1] != '0'
+
+    - name: Check no log is readable by everybody
+      ansible.builtin.command: 'find /var/log -type f -perm /o+r'
+      register: __check
+      changed_when: false
+      failed_when: __check.stdout | length > 0
+
+    - name: Check logind
+      ansible.builtin.command:
+        argv: [grep, -qE, '^StopIdleSessionSec=600', /etc/systemd/logind.conf]
+      changed_when: false
+
+    - name: Check login.defs
+      ansible.builtin.command:
+        argv: [grep, -qE, '^PASS_MAX_DAYS\s+90', /etc/login.defs]
+      changed_when: false

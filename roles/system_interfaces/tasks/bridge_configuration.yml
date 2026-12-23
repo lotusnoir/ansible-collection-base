@@ -10,7 +10,7 @@
   notify:
     - Bounce network devices
   vars:
-    bridge_check: "{{ item | bridge_check }}"
+    bridge_check: "{{ item | lotusnoir.base.bridge_check }}"
 
 - name: Create the network configuration file for bridge devices
   become: true

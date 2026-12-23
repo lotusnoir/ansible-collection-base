@@ -93,7 +93,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 ## Generated files layout
 
-```
+```text
 /etc/chrony/chrony.conf        (Debian family) or /etc/chrony.conf (RedHat family)
 /etc/default/chrony            (Debian family) or /etc/sysconfig/chronyd (RedHat family)
 /etc/chrony/chrony.keys        (Debian family) or /etc/chrony.keys (RedHat family), when chrony_keyfile_enabled is true

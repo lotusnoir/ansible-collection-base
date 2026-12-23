@@ -18,6 +18,7 @@ Installs Fluent Bit on Windows from the official installer, deploys its configur
 Compares the version reported by the installed `fluent-bit.exe` with `fluentbit_win_version` and, only when they differ, downloads the installer, checks its SHA256 and runs it silently in `C:\fluent-bit`. Then deploys `fluent-bit.conf` and `parsers.conf`, and creates and starts the `fluent-bit` service. A change of the configuration restarts the service.
 
 ## Requirements
+
 - Collection `ansible.windows`
 
 ## Supported platforms
@@ -30,11 +31,18 @@ Compares the version reported by the installed `fluent-bit.exe` with `fluentbit_
 
 See [variables](/defaults/main.yml) for the full list with raw defaults.
 
+### Source of the files
+
+| Variable | Default | Description |
+|----------|---------|--------------|
+| `fluentbit_win_install_origin` | `internet` | `internet`: download, `local`: copy the file from the controller. |
+| `fluentbit_win_local_files` | see defaults | File on the controller, used when `fluentbit_win_install_origin` is `local`. Its checksum is not verified. |
+
 ### Install
 
 | Variable | Default | Description |
 |----------|---------|--------------|
-| `fluentbit_win_version` | `2.1.10` | Release to install. |
+| `fluentbit_win_version` | `5.2.2` | Release to install. |
 | `fluentbit_win_url` | `packages.fluentbit.io` URL (win64) | URL of the installer (NSIS `.exe`). |
 | `fluentbit_win_checksum_url` | `<fluentbit_win_url>.sha256` | SHA256 file used to check the installer. Set it to an empty string for a mirror which does not provide this file. |
 
@@ -73,7 +81,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 ## Generated files layout
 
-```
+```text
 C:\fluent-bit\bin\fluent-bit.exe
 C:\fluent-bit\conf\fluent-bit.conf
 C:\fluent-bit\conf\parsers.conf

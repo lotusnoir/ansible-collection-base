@@ -18,6 +18,7 @@ Installs UFW (Uncomplicated Firewall), from EPEL on RedHat family, configures it
 The rules are applied before the firewall is enabled. **An SSH rule must be in `ufw_rules`**: without any rule, the role fails instead of enabling a firewall which would block every incoming connection.
 
 ## Requirements
+
 - `community.general` collection (`ufw` and `modprobe` modules). On EL8 hosts (Python 3.6), use a version which still supports it: 12.x does not.
 
 ## Supported platforms
@@ -34,6 +35,13 @@ The rules are applied before the firewall is enabled. **An SSH rule must be in `
 
 See [variables](/defaults/main.yml) for the full list with raw defaults.
 
+### Source of the files
+
+| Variable | Default | Description |
+|----------|---------|--------------|
+| `ufw_epel_release_url` | official URL | RedHat family: epel-release package, URL or path on the host. |
+| `ufw_epel_key_url` | official URL | RedHat family: key of EPEL. |
+
 ### Install
 
 | Variable | Default | Description |
@@ -44,7 +52,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 | Variable | Default | Description |
 |----------|---------|--------------|
-| `ufw_rules` | `[]` | List of rule dicts passed almost 1:1 to community.general.ufw (comment, delete, direction, from_ip, from_port, insert, interface, log, name, proto, route, rule, to_ip, to_port, ...) — every supported ufw module parameter is wired through with | default(omit), so any combination the module itself supports can be expressed. |
+| `ufw_rules` | `[]` | List of rule dicts passed almost 1:1 to community.general.ufw (comment, delete, direction, from_ip, from_port, insert, interface, log, name, proto, route, rule, to_ip, to_port, ...) — every supported ufw module parameter is wired through with \| default(omit), so any combination the module itself supports can be expressed. |
 
 ### Manage config
 
@@ -84,7 +92,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 ## Generated files layout
 
-```
+```text
 {{ ufw_config_file }}
 /etc/ufw/before.rules
 /etc/ufw/after.rules

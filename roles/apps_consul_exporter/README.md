@@ -18,6 +18,7 @@ Deploy [consul_exporter](https://github.com/prometheus/consul_exporter/) to expo
 Installs consul_exporter from upstream GitHub release tarballs (no package repository available upstream), runs it as a dedicated unprivileged system user under systemd, and checks the downloaded archive against the upstream SHA256 checksums file.
 
 ## Requirements
+
 - Outbound HTTPS access to github.com and api.github.com (or a local copy of the release tarball, see `consul_exporter_install_origin: local`)
 - `tar`, `ca-certificates` (installed automatically by the role if missing)
 
@@ -62,7 +63,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 | `consul_exporter_verify_checksum` | `true` | Check the downloaded tarball against `consul_exporter_checksums_url`. The role fails if the checksum is missing or different. A local tarball is not checked. |
 | `consul_exporter_temp_dir` | `/tmp` | Directory in which a temporary directory is created to download and extract the archive. |
 | `consul_exporter_cleanup_tmp` | `true` | Remove the temporary directory after the install. |
-| `consul_exporter_local_files` | `~/Downloads/shared-files/{{ role_path | basename }}/{{ consul_exporter_pkg_name }}` | Path to the local tarball when `consul_exporter_install_origin: local`. |
+| `consul_exporter_local_files` | `~/Downloads/shared-files/{{ role_path \| basename }}/{{ consul_exporter_pkg_name }}` | Path to the local tarball when `consul_exporter_install_origin: local`. |
 
 ### Config
 
@@ -87,7 +88,7 @@ When `consul_exporter_version: latest`, the role queries the GitHub Releases API
 
 ## Generated files layout
 
-```
+```text
 /etc/systemd/system/consul_exporter.service
 {{ consul_exporter_install_dir }}/{{ consul_exporter_bin_name }}
 /var/cache/ansible/{{ role_path | basename }}   # success run flag, when success_run_flag is set

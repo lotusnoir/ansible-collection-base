@@ -1,0 +1,12 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  gather_subset: ['!all', network]
+  any_errors_fatal: true
+  tasks:
+    - name: Read the created entries
+      ansible.builtin.command: 'ldapsearch -LLL -x -H ldap://127.0.0.1:3389 -D cn=admin,dc=test,dc=fr -w molecule -b cn=moleculevm,ou=apps,dc=test,dc=fr'
+      register: __check
+      changed_when: false
+      failed_when: "__check.rc != 0 or 'sudoUser: tmo' not in __check.stdout or 'cn=firewall,ou=sudo' not in __check.stdout"

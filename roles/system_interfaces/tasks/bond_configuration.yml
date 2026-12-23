@@ -10,7 +10,7 @@
   notify:
     - Bounce network devices
   vars:
-    bond_check: "{{ item | bond_check }}"
+    bond_check: "{{ item | lotusnoir.base.bond_check }}"
 
 - name: Create the network configuration file for bond devices
   become: true

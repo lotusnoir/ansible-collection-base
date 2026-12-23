@@ -3,28 +3,23 @@
   hosts: all
   become: true
   any_errors_fatal: true
+  gather_facts: false
 
   pre_tasks:
-    - name: "Build interface list"
-      ansible.builtin.set_fact:
-        int_list: "{{ ansible_interfaces | difference('lo') | list }}"
-
-    - name: "Set infos for single interface"
-      ansible.builtin.set_fact:
-        interfaces_ether_interfaces:
-          device: "{{ item }}"
-          bootproto: static
-          address: "{{ ansible_facts[item]['ipv4']['address'] | default(none) }}"
-          netmask: "{{ ansible_facts[item]['ipv4']['netmask'] | default(none) }}"
-          gateway: "{{ ansible_facts[item]['ipv4']['address'].split('.')[0:3] | join('.') }}.1"
-      with_items: "{{ int_list }}"
-      when: int_list | length == 1
-
-    - name: "DEBUG: Show interfaces infos"
-      ansible.builtin.debug:
-        msg: "{{ interfaces_ether_interfaces }}"
+    - name: Get minimal facts
+      ansible.builtin.setup:
+        gather_subset:
+          - '!all'
+          - distribution
+          - network
 
   tasks:
     - name: Include role
       ansible.builtin.include_role:
         name: ansible-system_interfaces
+      vars:
+        interfaces_ether_interfaces:
+          - device: test0
+            bootproto: static
+            address: 10.99.0.1
+            netmask: 255.255.255.0

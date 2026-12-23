@@ -35,6 +35,14 @@ none
 
 See [variables](/defaults/main.yml) for the full list with raw defaults.
 
+### Source of the files
+
+| Variable | Default | Description |
+|----------|---------|--------------|
+| `snoopy_install_origin` | `internet` | `internet`: download, `local`: copy the file from the controller. |
+| `snoopy_local_files` | see defaults | Source archive on the controller, used when `snoopy_install_origin` is `local`. Its checksum is not verified. |
+| `snoopy_repository_rpm_url` | official URL | RedHat family: repository of the packages. |
+
 ### Install
 
 | Variable | Default | Description |
@@ -87,7 +95,7 @@ Internal variables (`vars/main.yml`): path of `snoopyctl`, releases served by th
 
 ## Generated files layout
 
-```
+```text
 /etc/snoopy.ini
 /etc/ld.so.preload
 /var/log/snoopy.log                      (src mode)

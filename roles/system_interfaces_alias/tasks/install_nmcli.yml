@@ -1,0 +1,75 @@
+---
+- name: Reset computed alias entries
+  ansible.builtin.set_fact:
+    __alias_entries: []
+
+- name: Resolve interface and prefix per alias entry
+  ansible.builtin.set_fact:
+    __alias_entries: >-
+      {{ __alias_entries + [item | combine({
+        'interface': item.interface | default((ansible_facts.default_ipv4 | default({})).interface),
+        'prefix': (item.netmask | default((ansible_facts.default_ipv4 | default({})).netmask) | lotusnoir.base.netmask_to_prefix)
+      })] }}
+  loop: "{{ interfaces_alias_ips }}"
+  loop_control:
+    label: "{{ item.address }}"
+
+- name: Get unique list of interfaces to configure
+  ansible.builtin.set_fact:
+    __alias_interfaces: "{{ __alias_entries | map(attribute='interface') | unique | list }}"
+
+- name: Ensure NetworkManager is started
+  ansible.builtin.systemd_service:
+    name: NetworkManager
+    state: started
+    enabled: true
+
+- name: Get NetworkManager connection name owning each interface
+  ansible.builtin.command: "nmcli -g GENERAL.CONNECTION device show {{ item }}"
+  register: __nmcli_con_names
+  changed_when: false
+  check_mode: false
+  loop: "{{ __alias_interfaces }}"
+  loop_control:
+    label: "{{ item }}"
+
+- name: Check that NetworkManager manages each interface
+  ansible.builtin.assert:
+    that: item.stdout | length > 0
+    fail_msg: "NetworkManager has no active connection on {{ item.item }}: its aliases cannot be configured"
+    quiet: true
+  loop: "{{ __nmcli_con_names.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Get the IPv4 method of each connection
+  ansible.builtin.command:
+    argv: [nmcli, -g, ipv4.method, connection, show, "{{ item.stdout }}"]
+  register: __nmcli_methods
+  changed_when: false
+  check_mode: false
+  loop: "{{ __nmcli_con_names.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+# ASSUMPTION: this role fully owns all secondary IPs on the interface.
+# Any secondary address not declared in interfaces_alias_ips will be removed
+# on the next run, since the full ip4 list is rewritten from scratch.
+# DHCP connections stay in DHCP: a switch to manual would lose the gateway and the DNS.
+- name: Apply alias IPs on each NetworkManager connection
+  community.general.nmcli:
+    conn_name: "{{ item.1.stdout }}"
+    ifname: "{{ item.0 }}"
+    type: ethernet
+    method4: "{{ 'auto' if item.2.stdout == 'auto' else 'manual' }}"
+    ip4: >-
+      {{
+        ([] if item.2.stdout == 'auto' else
+         [ansible_facts[item.0]['ipv4']['address'] ~ '/' ~ ansible_facts[item.0]['ipv4']['prefix']])
+        + (__alias_entries | selectattr('interface', 'equalto', item.0) | map('lotusnoir.base.cidr_from_dict') | list)
+      }}
+    state: present
+  loop: "{{ __alias_interfaces | zip(__nmcli_con_names.results, __nmcli_methods.results) | list }}"
+  loop_control:
+    label: "{{ item.0 }}"
+  notify: "Reapply NetworkManager devices"

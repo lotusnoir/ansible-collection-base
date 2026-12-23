@@ -75,7 +75,7 @@ Internal variables (`vars/main.yml`): installer file name and options, service n
 
 ## Generated files layout
 
-```
+```text
 /opt/eGambit/das/               (by the installer)
 /opt/eGambit/das/config.ini
 /var/cache/ansible/<role_name>  (success run flag, when success_run_flag is true)

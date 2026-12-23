@@ -18,6 +18,7 @@ Deploys extra Prometheus node_exporter textfile collector scripts: clones one or
 Installs the packages needed by the scripts (cron, moreutils, the prometheus client of python), clones the repositories of `textfile_exporters_urls` on the Ansible controller, adds the lines of `textfile_exporters_content`, copies the result to `textfile_exporters_install`, and creates the cron jobs of `textfile_exporter_cron`.
 
 ## Requirements
+
 - The EPEL repository on the RedHat family (see `lotusnoir.system_repo_epel`)
 - git available on the Ansible controller (checkout is delegated to localhost)
 - Internet access from the Ansible controller to the git repositories listed in textfile_exporters_urls
@@ -35,6 +36,13 @@ Installs the packages needed by the scripts (cron, moreutils, the prometheus cli
 ## Role variables
 
 See [variables](/defaults/main.yml) for the full list with raw defaults.
+
+### Source of the files
+
+| Variable | Default | Description |
+|----------|---------|--------------|
+| `textfile_exporters_local_files` | `[]` | Folders of the controller with scripts to deploy, without git. |
+| `textfile_exporters_crb_url` | official URL | RedHat only: repository with the Perl dependencies, `""` to keep those of the host. |
 
 ### Install
 
@@ -70,7 +78,7 @@ __textfile_exporters_requirements (vars/<os>.yml, e.g. vars/debian.yml): the OS-
 
 ## Generated files layout
 
-```
+```text
 {{ textfile_exporters_install }}/   (one file per script in each cloned repository)
 /etc/yum.repos.d/crb.repo           (RedHat only, when textfile_exporters_install_requirements is true)
 

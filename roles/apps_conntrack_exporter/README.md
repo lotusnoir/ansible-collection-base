@@ -35,6 +35,13 @@ none
 
 See [variables](/defaults/main.yml) for the full list with raw defaults.
 
+### Source of the files
+
+| Variable | Default | Description |
+|----------|---------|--------------|
+| `conntrack_exporter_install_origin` | `internet` | `internet`: download, `local`: copy the file from the controller. |
+| `conntrack_exporter_local_files` | see defaults | Binary on the controller, used when `conntrack_exporter_install_origin` is `local`. Its checksum is not verified. |
+
 ### Binary install
 
 | Variable | Default | Description |
@@ -72,7 +79,7 @@ Internal variables: `__conntrack_exporter_requirements` (vars/debian.yml, vars/r
 
 ## Generated files layout
 
-```
+```text
 {{ conntrack_exporter_install_dir }}/conntrack_exporter
 /etc/systemd/system/conntrack_exporter.service
 

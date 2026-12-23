@@ -1,18 +1,4 @@
 ---
-- name: "DEBIAN | Configuring nsswitch"
-  ansible.builtin.template:
-    src: nsswitch.conf.j2
-    dest: "/etc/nsswitch.conf"
-    owner: root
-    group: root
-    mode: "0644"
-    backup: true
-  become: true
-  when:
-    - sssd_nssswitch_config is defined
-    - sssd_nssswitch_config | length > 0
-  notify: Restart sssd
-
 - name: "DEBIAN | Create homedir automatically"
   ansible.builtin.lineinfile:
     path: "/etc/pam.d/common-session"
@@ -28,7 +14,7 @@
 - name: "DEBIAN | Change default umask"
   ansible.builtin.lineinfile:
     path: "/etc/pam.d/common-session"
-    regexp: "^session    optional     pam_umask.so umask=077"
+    regexp: '^session\s+optional\s+pam_umask\.so'
     insertbefore: "^session optional            pam_sss.so"
     line: "session    optional     pam_umask.so umask={{ sssd_umask }}"
     state: present

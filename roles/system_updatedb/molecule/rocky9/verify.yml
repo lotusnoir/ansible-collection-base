@@ -1,0 +1,15 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  gather_subset: ['!all', network]
+  any_errors_fatal: true
+  tasks:
+    - name: Check the configuration
+      ansible.builtin.command:
+        argv: [grep, -qE, '^PRUNE_BIND_MOUNTS="yes"', /etc/updatedb.conf]
+      changed_when: false
+
+    - name: Check locate is installed
+      ansible.builtin.command: 'locate --version'
+      changed_when: false

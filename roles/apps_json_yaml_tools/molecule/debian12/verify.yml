@@ -2,10 +2,10 @@
 - name: Verify
   hosts: all
   gather_facts: true
+  gather_subset: ['!all', network]
   any_errors_fatal: true
   tasks:
     - name: "Verify tasks"
-      when: not (ansible_facts.os_family in ['RedHat', 'Rocky', 'OracleLinux'] and ansible_facts.distribution_major_version == '8')
       block:
         - name: Collect packages as facts
           ansible.builtin.package_facts:
@@ -29,7 +29,9 @@
       ansible.builtin.command: /usr/local/bin/yq --version
       register: __yq_version
       changed_when: false
-      failed_when: __yq_version.stdout is not search('version v4\.46\.1$')
+      failed_when: __yq_version.stdout is not search('version v' ~ (__yq_wanted | regex_escape) ~ '$')
+      vars:
+        __yq_wanted: "{{ (lookup('file', lookup('env', 'MOLECULE_PROJECT_DIRECTORY') ~ '/defaults/main.yml') | from_yaml).yq_version }}"
 
     - name: Search leftovers in /tmp
       ansible.builtin.find:

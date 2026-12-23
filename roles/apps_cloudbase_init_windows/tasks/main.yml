@@ -1,0 +1,11 @@
+---
+### Checks
+- name: Import check tasks
+  ansible.builtin.import_tasks: check.yml
+  tags: always
+
+### Install
+- name: Import install tasks
+  ansible.builtin.include_tasks: install.yml
+  when: __apps_cloudbase_init_windows_supported | bool
+  tags: always

@@ -15,11 +15,18 @@
 
 Configures `/etc/apt/sources.list` for Debian and Ubuntu, with optional disk-footprint and apt behavior tweaks: disabling release-change alerts, removing documentation/man pages, limiting installed locales, disabling package caches, compressing indexes, forcing IPv4, periodic auto-update, and pinning against backports kernels. With default variables, the role overwrites `sources.list` using sane defaults (security + updates enabled, backports/proposed/debug disabled) but leaves all the optional footprint/behavior tweaks untouched (all `false`/empty by default).
 
-Debian and Ubuntu only (no RedHat family support, unlike most other `lotusnoir` system roles). `sources.list` is always rewritten from `sources.list.j2` using `ansible_distribution_release` and the configured component/repository-url variables.
+Debian and Ubuntu only (no RedHat family support, unlike most other `lotusnoir` system roles). `sources.list` is always rewritten from `sources.list.j2` using `ansible_facts.distribution_release` and the configured component/repository-url variables.
 
 ## Requirements
 
 none
+
+## Supported platforms
+
+| OS | Versions |
+|----|----------|
+| Ubuntu | jammy, noble, resolute |
+| Debian | bullseye, bookworm, trixie |
 
 ## Role variables
 
@@ -31,7 +38,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 |----------|---------|--------------|
 | `apt_sources_archive_types` | `[deb, deb-src]` | Archive types rendered for each entry (binary and/or source packages). |
 | `apt_sources_debian_components` | `[main]` | Debian components to enable (e.g. add `contrib`, `non-free`). |
-| `apt_sources_debian_distribution` | `{{ ansible_distribution_release }}` | Debian suite/codename used to build each sources.list line. |
+| `apt_sources_debian_distribution` | `{{ ansible_facts.distribution_release }}` | Debian suite/codename used to build each sources.list line. |
 | `apt_sources_debian_repository_url` | `http://deb.debian.org` | Base mirror URL for Debian packages. |
 | `apt_sources_debian_debug_repository_url` | `http://debug.mirrors.debian.org` | Base mirror URL for the Debian debug symbols repository (used when `apt_sources_enable_debug` is true). |
 | `apt_sources_enable_backports` | `false` | Add the `<distribution>-backports` entry (Debian). |
@@ -71,7 +78,7 @@ No internal/OS-specific variables are loaded for this role (no `vars/*.yml` file
 
 ## Generated files layout
 
-```
+```text
 /etc/apt/sources.list                              (always rewritten)
 /etc/apt/apt.conf.d/99releaseinfochange             (if apt_sources_remove_release_change_alert)
 /etc/apt/apt.conf.d/no-bookworm-firmware.conf       (if apt_sources_remove_bookworm_firmare_alert)
@@ -92,6 +99,12 @@ No internal/OS-specific variables are loaded for this role (no `vars/*.yml` file
 |-----|-------|
 | `always` | Entire role (distribution check, OS variable loading, sources.list + apt/dpkg tweaks) — no granular tags exposed yet. |
 
+## Handlers
+
+| Handler | Description |
+|---------|--------------|
+| `Update apt cache` | Refreshes the apt cache, only if `apt_sources_update_cache` is true. |
+
 ## Examples
 
 Default usage: standard Debian/Ubuntu sources with security+updates enabled.
@@ -103,14 +116,7 @@ Default usage: standard Debian/Ubuntu sources with security+updates enabled.
   become_method: sudo
   gather_facts: true
   roles:
-    - role: ansible-system_apt_sources # or lotusnoir.base.system_apt_sources
-- hosts: system_apt_sources
-    become: true
-    become_method: sudo
-    gather_facts: true
-    roles:
-      - role: ansible-system_apt_sources
-
+    - role: ansible-system_apt_sources
 ```
 
 Full source customization plus disk-footprint reduction tweaks.
@@ -123,7 +129,7 @@ Full source customization plus disk-footprint reduction tweaks.
   gather_facts: true
   roles:
     - role: ansible-system_apt_sources # or lotusnoir.base.system_apt_sources
-vars:
+  vars:
     apt_sources_debian_components:
       - main
       - contrib

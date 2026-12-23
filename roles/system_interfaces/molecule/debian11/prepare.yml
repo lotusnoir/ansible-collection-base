@@ -2,6 +2,8 @@
 - name: Prepare
   hosts: all
   gather_facts: true
+  gather_subset: ['!all']
+
   pre_tasks:
     - name: Update apt cache.
       ansible.builtin.apt:
@@ -13,9 +15,30 @@
       delay: 10
       when: ansible_facts.os_family == 'Debian'
 
-    - name: Start dbus for oraclelinux9
-      ansible.builtin.systemd:
-        name: dbus
+    - name: Install NetworkManager
+      ansible.builtin.package:
+        name: NetworkManager
+        state: present
+      when: ansible_facts.os_family == 'RedHat'
+
+    - name: Create the test interface
+      ansible.builtin.shell: |
+        ip link add test0 type veth peer name test1
+        ip link set test1 up
+        mkdir -p /run/udev/data
+        echo "I:1" > /run/udev/data/n$(cat /sys/class/net/test0/ifindex)
+      args:
+        creates: /sys/class/net/test0
+
+    # It waits 60 seconds for a DHCP server which does not exist here
+    - name: Disable the wait for the network
+      ansible.builtin.systemd_service:
+        name: NetworkManager-wait-online
+        masked: true
+      when: ansible_facts.os_family == 'RedHat'
+
+    - name: Start NetworkManager
+      ansible.builtin.systemd_service:
+        name: NetworkManager
         state: started
-        enabled: true
-      when: ansible_facts.os_family == 'RedHat' and (ansible_facts.distribution_major_version | int) >= 9
+      when: ansible_facts.os_family == 'RedHat'

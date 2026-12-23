@@ -11,7 +11,7 @@ freeipa_client_install_options:
   - "--server={{ freeipa_client_server_fqdn }}"
   - "--mkhomedir"
   - "-p admin"
-  - "--password={{ freeipa_client_server_password }}"
+  - "--password={{ freeipa_client_server_password | quote }}"
   - "--no-ntp"
   - "--force-join"
   - "--hostname={{ freeipa_client_hostname_enrollment }}"

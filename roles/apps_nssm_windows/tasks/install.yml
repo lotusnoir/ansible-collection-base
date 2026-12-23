@@ -36,6 +36,15 @@
       until: __pkg_result is success
       changed_when: false
       check_mode: false
+      when: nssm_install_origin == 'internet'
+
+    - name: "Copy the archive from the controller"
+      ansible.windows.win_copy:
+        src: "{{ nssm_local_files }}"
+        dest: "{{ nssm_temp_dir.path }}\\{{ nssm_pkg_name }}"
+      changed_when: false
+      check_mode: false
+      when: nssm_install_origin == 'local'
 
     - name: "Unarchive NSSM"
       community.windows.win_unzip:

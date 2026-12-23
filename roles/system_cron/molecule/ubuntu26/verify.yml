@@ -1,0 +1,28 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  gather_subset: ['!all', network]
+  any_errors_fatal: true
+  tasks:
+    - name: Check the crontab
+      ansible.builtin.command:
+        argv: [grep, -qE, 'run-parts --report /etc/cron.hourly', /etc/crontab]
+      changed_when: false
+
+    - name: Check the job of /etc/cron.d
+      ansible.builtin.command:
+        argv: [grep, -qE, '^30 3 .* root /bin/true', /etc/cron.d/molecule]
+      changed_when: false
+
+    - name: Check the job of the user
+      ansible.builtin.command: 'crontab -l -u root'
+      register: __check
+      changed_when: false
+      failed_when: "'@reboot /bin/true' not in __check.stdout"
+
+    - name: Check cron is running
+      ansible.builtin.systemd_service:
+        name: "{{ 'cron' if ansible_facts.os_family == 'Debian' else 'crond' }}"
+      register: __check
+      failed_when: __check.status.ActiveState != 'active'

@@ -21,6 +21,16 @@ Supports Ubuntu (focal, jammy, noble, resolute), Debian (buster, bullseye, bookw
 
 none
 
+## Supported platforms
+
+| OS | Versions |
+|----|----------|
+| Ubuntu | jammy, noble, resolute |
+| Debian | bullseye, bookworm, trixie |
+| Rocky | 8, 9, 10 |
+| OracleLinux | 8, 9, 10 |
+| RedHat | 8, 9, 10 |
+
 ## Role variables
 
 See [variables](/defaults/main.yml) for the full list with raw defaults.
@@ -58,7 +68,7 @@ updatedb_dependencies (vars/main.yml, vars/redhat.yml and vars/<os>-<version>.ym
 
 ## Generated files layout
 
-```
+```text
 /etc/updatedb.conf                     (always, content varies with the vars above)
 /var/cache/ansible/<role_name>         (success run flag, when success_run_flag is true)
 
@@ -68,7 +78,7 @@ updatedb_dependencies (vars/main.yml, vars/redhat.yml and vars/<os>-<version>.ym
 
 | Tag | Scope |
 |-----|-------|
-| `setup` | Distribution support check (check.yml), OS vars loading, success run flag creation. |
+| `always` | Distribution support check (check.yml), OS vars loading, success run flag creation. |
 | `updatedb_package` | Package installation (setup-debian.yml / setup-redhat.yml). |
 | `updatedb_config` | Templating of /etc/updatedb.conf (setup-debian.yml / setup-redhat.yml). |
 
@@ -90,8 +100,7 @@ Default behavior: install the OS-appropriate locate package (mlocate everywhere 
   gather_facts: true
   roles:
     - role: ansible-system_updatedb # or lotusnoir.base.system_updatedb
-vars: {}
-
+  vars: {}
 ```
 
 Add an extra excluded path/filesystem/name on top of (by overriding) the default prune lists, e.g. to exclude a large data mount or a custom basename.
@@ -104,7 +113,7 @@ Add an extra excluded path/filesystem/name on top of (by overriding) the default
   gather_facts: true
   roles:
     - role: ansible-system_updatedb # or lotusnoir.base.system_updatedb
-vars:
+  vars:
     updatedb_prunepaths:
       - /home/.ecryptfs
       - /media
@@ -116,7 +125,6 @@ vars:
       - /data/backups
     updatedb_prunenames:
       - .git
-
 ```
 
 Index bind-mounted directories instead of skipping them (PRUNE_BIND_MOUNTS=no).
@@ -129,9 +137,8 @@ Index bind-mounted directories instead of skipping them (PRUNE_BIND_MOUNTS=no).
   gather_facts: true
   roles:
     - role: ansible-system_updatedb # or lotusnoir.base.system_updatedb
-vars:
+  vars:
     updatedb_prune_bind_mounts: false
-
 ```
 
 Allow the role to upgrade the locate package to the latest available version on each run, instead of just ensuring it's present.
@@ -144,7 +151,7 @@ Allow the role to upgrade the locate package to the latest available version on 
   gather_facts: true
   roles:
     - role: ansible-system_updatedb # or lotusnoir.base.system_updatedb
-vars:
+  vars:
     apt_install_state: latest      # Debian/Ubuntu
     dnf_install_state: latest      # RedHat/Rocky/OracleLinux
 ```

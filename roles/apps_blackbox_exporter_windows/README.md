@@ -18,6 +18,7 @@ Installs Prometheus Blackbox Exporter on Windows from the GitHub release, deploy
 Compares the version reported by the installed `blackbox_exporter.exe` with `blackbox_exporter_version` and, only when they differ, downloads the release archive, checks its SHA256 and replaces the binary. Then deploys `blackbox.yml` and creates and starts the service with NSSM. A change of the configuration or of the service options restarts the service.
 
 ## Requirements
+
 - Collections `ansible.windows` and `community.windows`
 - NSSM on the host (`nssm.exe` in the PATH), installed for example by `ansible-apps_nssm_windows`
 
@@ -31,11 +32,18 @@ Compares the version reported by the installed `blackbox_exporter.exe` with `bla
 
 See [variables](/defaults/main.yml) for the full list with raw defaults.
 
+### Source of the files
+
+| Variable | Default | Description |
+|----------|---------|--------------|
+| `blackbox_exporter_install_origin` | `internet` | `internet`: download, `local`: copy the file from the controller. |
+| `blackbox_exporter_local_files` | see defaults | File on the controller, used when `blackbox_exporter_install_origin` is `local`. Its checksum is not verified. |
+
 ### Install
 
 | Variable | Default | Description |
 |----------|---------|--------------|
-| `blackbox_exporter_version` | `0.27.0` | Release to install, without the leading `v`. |
+| `blackbox_exporter_version` | `0.30.0` | Release to install, without the leading `v`. |
 | `blackbox_exporter_install_dir` | `C:\blackbox_exporter` | Directory of the binary and of its configuration. |
 | `blackbox_exporter_file` | `blackbox_exporter-<version>.windows-amd64.zip` | Archive name; the folder inside the archive must have the same name without `.zip`. |
 | `blackbox_exporter_download_url` | GitHub release URL | URL of the archive. |
@@ -71,7 +79,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 ## Generated files layout
 
-```
+```text
 {{ blackbox_exporter_install_dir }}\blackbox_exporter.exe
 {{ blackbox_exporter_install_dir }}\blackbox.yml
 

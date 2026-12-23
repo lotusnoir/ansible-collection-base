@@ -16,22 +16,17 @@
     content: |
       [centos-crb]
       name=CentOS {{ ansible_facts.distribution_major_version }} CRB - {{ ansible_facts.architecture }}
-      baseurl={{ __textfile_exporters_crb_url }}
+      baseurl={{ textfile_exporters_crb_url }}
       enabled=1
       gpgcheck=1
-      gpgkey=https://www.centos.org/keys/RPM-GPG-KEY-CentOS-Official-SHA256
+      gpgkey={{ textfile_exporters_crb_key_url }}
     owner: root
     group: root
     mode: '0644'
-  vars:
-    # CentOS Stream 8 is archived, and its repository had another name
-    __textfile_exporters_crb_url: >-
-      {{ ('https://vault.centos.org/8-stream/PowerTools/' if ansible_facts.distribution_major_version == '8'
-          else 'https://mirror.stream.centos.org/' ~ ansible_facts.distribution_major_version ~ '-stream/CRB/')
-         ~ ansible_facts.architecture ~ '/os/' }}
   when:
     - ansible_facts.distribution == "RedHat"
     - textfile_exporters_install_requirements
+    - textfile_exporters_crb_url | length > 0
   tags:
     - deploy
 
@@ -70,7 +65,7 @@
 
 - name: "Deploy scripts tasks"
   ansible.builtin.include_tasks: deploy_scripts.yml
-  when: textfile_exporters_urls | length > 0
+  when: textfile_exporters_urls | length > 0 or textfile_exporters_local_files | length > 0
   tags:
     - deploy
     - scripts

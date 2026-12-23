@@ -16,3 +16,16 @@
     - name: Include role
       ansible.builtin.include_role:
         name: ansible-system_extra_sec
+      vars:
+        extra_sec_pwquality_update: true
+        extra_sec_crontab_allow: true
+        extra_sec_at_allow: true
+        extra_sec_issue_update: true
+        extra_sec_pam_rounds_update: true
+        extra_sec_home_perms_update: true
+        extra_sec_logs_perms: true
+        extra_sec_rhel_logind:
+          - StopIdleSessionSec=600
+        extra_sec_login_defs_settings:
+          - name: PASS_MAX_DAYS
+            value: '90'

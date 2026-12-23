@@ -21,7 +21,7 @@
 
 - name: "REDHAT | Install pathogen plugin"
   ansible.builtin.get_url:
-    url: "https://raw.githubusercontent.com/tpope/vim-pathogen/{{ _vim_pathogen_commit }}/autoload/pathogen.vim"
+    url: "{{ vim_pathogen_url }}"
     checksum: "{{ _vim_pathogen_checksum }}"
     dest: /usr/share/vim/vimfiles/autoload/pathogen.vim
     owner: root
@@ -31,4 +31,17 @@
   until: __vim_pathogen is succeeded
   retries: 3
   delay: 5
-  when: vim_pathogen_install | bool
+  when:
+    - vim_pathogen_install | bool
+    - vim_pathogen_install_origin == 'internet'
+
+- name: "REDHAT | Install pathogen plugin from the controller"
+  ansible.builtin.copy:
+    src: "{{ vim_pathogen_plugins_local_files }}/pathogen.vim"
+    dest: /usr/share/vim/vimfiles/autoload/pathogen.vim
+    owner: root
+    group: root
+    mode: '0644'
+  when:
+    - vim_pathogen_install | bool
+    - vim_pathogen_install_origin == 'local'

@@ -17,7 +17,7 @@
   check_mode: false
   when: __blackbox_exporter_stat.stat.exists
 
-# Output is "blackbox_exporter, version 0.27.0 (branch: HEAD, revision: ...)"
+# Output is "blackbox_exporter, version 0.30.0 (branch: HEAD, revision: ...)"
 - name: Download and install blackbox_exporter
   when: >-
     (' version ' ~ blackbox_exporter_version ~ ' ') not in
@@ -43,6 +43,15 @@
       delay: 5
       changed_when: false
       check_mode: false
+      when: blackbox_exporter_install_origin == 'internet'
+
+    - name: "Copy the archive from the controller"
+      ansible.windows.win_copy:
+        src: "{{ blackbox_exporter_local_files }}"
+        dest: "{{ __blackbox_exporter_tmp.path }}\\{{ blackbox_exporter_file }}"
+      changed_when: false
+      check_mode: false
+      when: blackbox_exporter_install_origin == 'local'
 
     - name: Extract archive
       community.windows.win_unzip:

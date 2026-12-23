@@ -72,7 +72,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 | `dnf_automatic_reboot_on_calendar` | `03:00` | Schedule of `dnf-automatic-reboot.timer`, to set after the end of the updates. |
 | `dnf_automatic_reboot_accuracy_sec` | `15s` | AccuracySec for the legacy reboot timer unit. |
 | `dnf_automatic_reboot_description` | `dnf-automatic-reboot` | Description field of the legacy reboot service/timer units. |
-| `dnf_automatic_reboot_exec_start` | `/bin/bash -c '/bin/needs-restarting -r; [ $$? -ne 1 ] || /sbin/reboot'` | Command run by `dnf-automatic-reboot.service`: reboots only when `needs-restarting` returns 1 (reboot required), not when it is missing. |
+| `dnf_automatic_reboot_exec_start` | `/bin/bash -c '/bin/needs-restarting -r; [ $$? -ne 1 ] \|\| /sbin/reboot'` | Command run by `dnf-automatic-reboot.service`: reboots only when `needs-restarting` returns 1 (reboot required), not when it is missing. |
 
 ### Notes
 
@@ -87,7 +87,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 ## Generated files layout
 
-```
+```text
 /etc/dnf/automatic.conf
 /etc/systemd/system/<dnf-automatic|dnf5-automatic>.timer.d/timer_oncalendar.conf   (only when dnf_automatic_timer_on_calendar != "6:00")
 /etc/systemd/system/dnf-automatic-reboot.service                                  (EL8 only)

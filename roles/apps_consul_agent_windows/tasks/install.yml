@@ -51,7 +51,7 @@
   check_mode: false
   when: consul_info.stat.exists
 
-# The first line of the output is "Consul v1.16.1"
+# The first line of the output is "Consul v2.1.1"
 - name: "Download and unarchive"
   when: (__consul_win_current.stdout_lines | default([''], true) | first | trim) != 'Consul v' ~ consul_win_version
   block:
@@ -75,6 +75,15 @@
       delay: 5
       changed_when: false
       check_mode: false
+      when: consul_win_install_origin == 'internet'
+
+    - name: "Copy the archive from the controller"
+      ansible.windows.win_copy:
+        src: "{{ consul_win_local_files }}"
+        dest: "{{ consul_temp_dir.path }}\\{{ consul_win_pkg }}"
+      changed_when: false
+      check_mode: false
+      when: consul_win_install_origin == 'local'
 
     - name: "Unarchive binary"
       community.windows.win_unzip:

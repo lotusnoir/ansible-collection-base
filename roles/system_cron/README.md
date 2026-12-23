@@ -21,6 +21,16 @@ Supports Ubuntu (focal, jammy, noble, resolute), Debian (buster, bullseye, bookw
 
 none
 
+## Supported platforms
+
+| OS | Versions |
+|----|----------|
+| Ubuntu | jammy, noble, resolute |
+| Debian | bullseye, bookworm, trixie |
+| Rocky | 8, 9, 10 |
+| OracleLinux | 8, 9, 10 |
+| RedHat | 8, 9, 10 |
+
 ## Role variables
 
 See [variables](/defaults/main.yml) for the full list with raw defaults.
@@ -56,7 +66,7 @@ No internal-only variables — vars/main.yml does not exist in this role.
 
 ## Generated files layout
 
-```
+```text
 /etc/crontab                                  (always, from crontab_config)
 /etc/cron.d/<cron_file>                        (one per distinct cron_file used in cron_jobs)
 <user crontab>                                 (one entry per cron_jobs item without cron_file)
@@ -68,7 +78,7 @@ No internal-only variables — vars/main.yml does not exist in this role.
 
 | Tag | Scope |
 |-----|-------|
-| `setup` | Distribution support check, success run flag creation. |
+| `always` | Distribution support check, success run flag creation. |
 | `cron` | Entire install.yml (both crontab and jobs configuration). |
 | `crontab` | /etc/crontab template generation only. |
 | `jobs` | Cron jobs management only (ansible.builtin.cron loop). |
@@ -91,8 +101,7 @@ Keep the role's default /etc/crontab, no extra jobs — role is effectively a no
   gather_facts: true
   roles:
     - role: ansible-system_cron # or lotusnoir.base.system_cron
-vars: {}
-
+  vars: {}
 ```
 
 Add a daily backup job running as root via /etc/cron.d, alongside the default /etc/crontab.
@@ -105,7 +114,7 @@ Add a daily backup job running as root via /etc/cron.d, alongside the default /e
   gather_facts: true
   roles:
     - role: ansible-system_cron # or lotusnoir.base.system_cron
-vars:
+  vars:
     cron_jobs:
       - name: "daily-backup"
         job: "/usr/local/bin/backup.sh"
@@ -113,7 +122,6 @@ vars:
         cron_file: "daily-backup"
         hour: "3"
         minute: "30"
-
 ```
 
 Add a job to a specific user's own crontab, plus a @reboot job for another user.
@@ -126,7 +134,7 @@ Add a job to a specific user's own crontab, plus a @reboot job for another user.
   gather_facts: true
   roles:
     - role: ansible-system_cron # or lotusnoir.base.system_cron
-vars:
+  vars:
     cron_jobs:
       - name: "cleanup-tmp"
         job: "find /tmp -type f -mtime +7 -delete"
@@ -138,7 +146,6 @@ vars:
         job: "/usr/local/bin/startup-check.sh"
         user: monitoring
         special_time: "reboot"
-
 ```
 
 Replace the entire /etc/crontab content, disabling the role's default run-parts lines.
@@ -151,7 +158,7 @@ Replace the entire /etc/crontab content, disabling the role's default run-parts 
   gather_facts: true
   roles:
     - role: ansible-system_cron # or lotusnoir.base.system_cron
-vars:
+  vars:
     crontab_config: |
       SHELL=/bin/bash
       PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin

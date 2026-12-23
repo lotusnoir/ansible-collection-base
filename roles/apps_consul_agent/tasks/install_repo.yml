@@ -25,7 +25,7 @@
 
         - name: "Download GPG key"
           ansible.builtin.get_url:
-            url: https://apt.releases.hashicorp.com/gpg
+            url: "{{ consul_agent_repo_deb_url }}/gpg"
             dest: /usr/share/keyrings/hashicorp-archive-keyring.asc
             owner: root
             group: root
@@ -48,7 +48,7 @@
           ansible.builtin.apt_repository:
             repo: >-
               deb [arch={{ consul_agent_arch }} signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg]
-              https://apt.releases.hashicorp.com {{ ansible_facts.distribution_release }} main
+              {{ consul_agent_repo_deb_url }} {{ ansible_facts.distribution_release }} main
             filename: hashicorp
             state: present
 
@@ -66,9 +66,9 @@
           ansible.builtin.yum_repository:
             name: hashicorp
             description: "HashiCorp Stable - $basearch"
-            baseurl: https://rpm.releases.hashicorp.com/RHEL/$releasever/$basearch/stable
+            baseurl: "{{ consul_agent_repo_rpm_url }}/RHEL/$releasever/$basearch/stable"
             gpgcheck: true
-            gpgkey: https://rpm.releases.hashicorp.com/gpg
+            gpgkey: "{{ consul_agent_repo_rpm_url }}/gpg"
             enabled: true
 
         - name: Install Consul

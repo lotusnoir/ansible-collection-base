@@ -1,0 +1,32 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  gather_subset: ['!all', network]
+  any_errors_fatal: true
+  tasks:
+    - name: Run ipa-client-install
+      ansible.builtin.command: /usr/sbin/ipa-client-install --version
+      register: __ipa_version
+      changed_when: false
+
+    - name: Check ipa command and pam/nss modules are usable
+      ansible.builtin.shell: |
+        set -e
+        for c in ipa sssd kinit certutil; do command -v $c || exit 1; done
+        test -n "$(find /lib/ /lib64/ -name 'pam_sss.so')"
+        test -n "$(find /lib/ /lib64/ -name 'libnss_sss.so*')"
+      changed_when: false
+
+    - name: Stat enrollment file and leftovers
+      ansible.builtin.find:
+        paths: [/tmp, /etc/ipa]
+        patterns: ["*.deb", "freeipa_*", "default.conf"]
+        file_type: any
+      register: __ipa_files
+
+    - name: Check host is not enrolled and nothing is left in /tmp
+      ansible.builtin.assert:
+        that:
+          - __ipa_version.stdout | trim is match('4\\.')
+          - __ipa_files.matched == 0

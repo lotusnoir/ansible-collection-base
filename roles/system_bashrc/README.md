@@ -21,6 +21,16 @@ Supports Ubuntu (focal, jammy, noble, resolute), Debian (buster, bullseye, bookw
 
 none
 
+## Supported platforms
+
+| OS | Versions |
+|----|----------|
+| Ubuntu | jammy, noble, resolute |
+| Debian | bullseye, bookworm, trixie |
+| Rocky | 8, 9, 10 |
+| OracleLinux | 8, 9, 10 |
+| RedHat | 8, 9, 10 |
+
 ## Role variables
 
 See [variables](/defaults/main.yml) for the full list with raw defaults.
@@ -32,6 +42,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 | `bashrc_configure_skel` | `false` | Deploy the role's bashrc template to `bashrc_skel_file`, applied to every newly created home directory. |
 | `bashrc_skel_file` | `/etc/skel/.bashrc` | Destination path for the skeleton bashrc. |
 | `bashrc_skel_config` | `""` | Custom content for the skeleton bashrc. If empty, falls back to the role's built-in default configuration. |
+| `bashrc_umask` | `077` | Umask written to the system-wide bashrc. |
 
 ### Existing users
 
@@ -63,7 +74,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 ## Generated files layout
 
-```
+```text
 /etc/skel/.bashrc                           (if bashrc_configure_skel)
 <resolved home>/.bashrc                      (one per user in bashrc_users_configure found via getent)
 /var/cache/ansible/<role_name>               (success run flag, Debian/RedHat only, when success_run_flag is true)
@@ -88,11 +99,10 @@ Configure only the skeleton bashrc for future new users, with fully custom conte
   gather_facts: true
   roles:
     - role: ansible-system_bashrc # or lotusnoir.base.system_bashrc
-vars:
+  vars:
     bashrc_configure_skel: true
     bashrc_skel_config: |
       export MY_CUSTOM_VAR=1
-
 ```
 
 Configure root with a custom PS1 on top of role defaults, and a fully replaced bashrc for user test.
@@ -105,7 +115,7 @@ Configure root with a custom PS1 on top of role defaults, and a fully replaced b
   gather_facts: true
   roles:
     - role: ansible-system_bashrc # or lotusnoir.base.system_bashrc
-vars:
+  vars:
     bashrc_users_configure:
       - root
       - test
@@ -117,7 +127,6 @@ vars:
         default: false
         config: |
           PS1="\\[\\e[0;37m\\][\\A]\\[\\e[0;m\\]\\[\\e[0;32m\\]\\u\\[\\e[0;m\\]\\[\\e[0;32m\\]@\\h\\[\\e[0;m\\]:\\[\\e[1;36m\\]\\w\\[\\e[0;m\\]\\[\\e[1;31m\\]\\\\$\\[\\e[0;m\\] "
-
 ```
 
 Configure bashrc for a list of LDAP-backed users without needing to know their home paths — resolved automatically via getent.
@@ -130,7 +139,7 @@ Configure bashrc for a list of LDAP-backed users without needing to know their h
   gather_facts: true
   roles:
     - role: ansible-system_bashrc # or lotusnoir.base.system_bashrc
-vars:
+  vars:
     bashrc_users_configure:
       - alice
       - bob

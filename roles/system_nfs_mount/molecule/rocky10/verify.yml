@@ -1,0 +1,14 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  gather_subset: ['!all', network]
+  any_errors_fatal: true
+  tasks:
+    - name: Check the NFS client is installed
+      ansible.builtin.command: 'mount.nfs -V'
+      changed_when: false
+
+    - name: Check the mount point
+      ansible.builtin.command: 'test -d /data/backup1'
+      changed_when: false

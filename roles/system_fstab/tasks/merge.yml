@@ -13,7 +13,7 @@
     fstab_merged_entries: >-
       {{
         (fstab_existing_entries | default([]))
-        | combine_by_key(fstab_overrides | default([]), 'path')
+        | lotusnoir.base.combine_by_key(fstab_overrides | default([]), 'path')
       }}
 
 - name: Fill gaps with safe defaults on every merged entry

@@ -5,6 +5,17 @@ textfile_exporters_urls: []
 #  - "https://github.com/prometheus-community/node-exporter-textfile-collector-scripts.git"
 #  - "https://github.com/lotusnoir/prometheus-textfile_exporters.git"
 
+# Folders of the controller, without git: added to the repositories, and used last
+textfile_exporters_local_files: []
+#  - "~/Downloads/shared-files/textfile_exporters"
+
+# RedHat only: repository with the Perl dependencies, "" to keep those of the host
+textfile_exporters_crb_url: >-
+  {{ ('https://vault.centos.org/8-stream/PowerTools/' if ansible_facts.distribution_major_version == '8'
+      else 'https://mirror.stream.centos.org/' ~ ansible_facts.distribution_major_version ~ '-stream/CRB/')
+     ~ ansible_facts.architecture ~ '/os/' }}
+textfile_exporters_crb_key_url: "https://www.centos.org/keys/RPM-GPG-KEY-CentOS-Official-SHA256"
+
 textfile_exporters_install: "/opt/prometheus_textfile_exporters"
 
 textfile_exporters_content: []

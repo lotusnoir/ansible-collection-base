@@ -35,6 +35,13 @@ none
 
 See [variables](/defaults/main.yml) for the full list with raw defaults.
 
+### Source of the files
+
+| Variable | Default | Description |
+|----------|---------|--------------|
+| `consul_agent_repo_deb_url` | official URL | Debian family: repository of the packages. |
+| `consul_agent_repo_rpm_url` | official URL | RedHat family: repository of the packages. |
+
 ### Install method
 
 | Variable | Default | Description |
@@ -67,7 +74,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 | `consul_agent_dl_url` | `https://releases.hashicorp.com/consul/{{ consul_agent_version }}/{{ consul_agent_pkg_name }}` | Download URL used when consul_agent_install_origin is "internet". |
 | `consul_agent_checksum` | `sha256:<directory of consul_agent_dl_url>/consul_<version>_SHA256SUMS` | Checksum of the downloaded archive (`get_url` syntax: value or URL). Set it to an empty string if your mirror does not publish the SHA256SUMS file. Not used with `consul_agent_install_origin: local`. |
 | `consul_agent_temp_dir` | `/tmp` | Parent of the temporary directory used on the target host, and download directory on the controller with `consul_agent_dl_executor: localhost`. |
-| `consul_agent_local_files` | `~/Downloads/shared-files/{{ role_path | basename }}/{{ consul_agent_pkg_name }}` | Path on the Ansible controller to the release archive, used when consul_agent_install_origin is "local". |
+| `consul_agent_local_files` | `~/Downloads/shared-files/{{ role_path \| basename }}/{{ consul_agent_pkg_name }}` | Path on the Ansible controller to the release archive, used when consul_agent_install_origin is "local". |
 | `consul_agent_symlink_name` | `{{ consul_agent_bin_name }}` | Name of a symlink created in consul_agent_install_dir and used by the systemd unit — useful to keep several versions side by side (e.g. `consul_agent_bin_name: consul-1.21.2` with `consul_agent_symlink_name: consul`). No symlink when empty or equal to consul_agent_bin_name. |
 
 ### Configuration
@@ -82,6 +89,8 @@ Internal variable (`vars/main.yml`): `_consul_agent_release_api_url`, the GitHub
 
 ### Notes
 
+> The configuration is checked with `consul validate` before the service is restarted: if it is invalid, the previous files are restored and the role fails. Not done when `consul_agent_systemd_args` is set: `consul validate` does not know these arguments.
+>
 > With the default `consul_agent_version: latest`, every run upgrades (and restarts) consul as soon as a new release is published, major versions included. Pin a version to control upgrades.
 >
 > `latest` is resolved by the GitHub API without authentication (60 requests per hour and per IP address): the role fails if it does not answer after 3 tries. Pin a version for large inventories.
@@ -97,7 +106,7 @@ Internal variable (`vars/main.yml`): `_consul_agent_release_api_url`, the GitHub
 
 ## Generated files layout
 
-```
+```text
 {{ consul_agent_install_dir }}/{{ consul_agent_bin_name }}        (src method only)
 {{ consul_agent_install_dir }}/{{ consul_agent_symlink_name }}    (src method only, symlink, if different from consul_agent_bin_name)
 {{ consul_agent_config_dir }}/consul.hcl                          (when consul_agent_config is non-empty)

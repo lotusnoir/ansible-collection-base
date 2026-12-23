@@ -18,6 +18,11 @@
   when: ansible_facts.distribution != 'MacOSX'
   become: true
 
+# - name: "Ensure permission 4110 on /usr/bin/sudo"
+#   ansible.builtin.file:
+#     path: /usr/bin/sudo
+#     mode: '4110'
+
 - name: "Set include directories variable"
   ansible.builtin.set_fact:
     sudoers_include_dirs: "{{ sudoers_files | json_query('[*].include_directories') | flatten }}"

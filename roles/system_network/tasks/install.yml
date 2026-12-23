@@ -9,6 +9,13 @@
   until: __pkg_result is success
   when: ansible_facts.os_family == 'Debian'
 
+- name: "Check the format of network_primary_ip"
+  ansible.builtin.assert:
+    that: network_primary_ip is mapping
+    fail_msg: "network_primary_ip must be a dictionary (interface, address, netmask, gateway, mtu), not a list"
+    quiet: true
+  when: network_primary_ip | default('', true) | length > 0
+
 - name: "Set primary ip"
   ansible.builtin.template:
     src: interfaces.j2
@@ -17,8 +24,8 @@
     group: root
     mode: '0644'
   when:
-    - network_static_primary is defined
-    - network_static_primary|length > 0
+    - ansible_facts.os_family == 'Debian'
+    - network_primary_ip | default('', true) | length > 0
 
 - name: "Add adidtionnal ips"
   ansible.builtin.template:
@@ -29,5 +36,6 @@
     mode: '0644'
   notify: "Restart addtional interfaces"
   when:
+    - ansible_facts.os_family == 'Debian'
     - network_addtionnal_ips is defined
     - network_addtionnal_ips|length > 0

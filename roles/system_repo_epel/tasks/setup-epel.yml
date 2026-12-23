@@ -1,0 +1,42 @@
+---
+- name: "Check if EPEL repo is already configured."
+  ansible.builtin.stat:
+    path: "/etc/yum.repos.d/{{ epel_repo_name }}.repo"
+  register: __epel_repofile_result
+  tags: [repo_epel_config]
+
+- name: "Install tasks"
+  when: not __epel_repofile_result.stat.exists
+  tags: [repo_epel_config]
+  block:
+    - name: "REDHAT 10+ | Install requirements."
+      become: true
+      ansible.builtin.dnf:
+        name: ["gnupg2"]
+        state: present
+      register: __pkg_result
+      retries: 12
+      delay: 10
+      until: __pkg_result is success
+      when: (ansible_facts.distribution_major_version | int) >= 10
+
+    - name: "REDHAT | Add EPEL repository manually."
+      become: true
+      ansible.builtin.yum_repository:
+        name: "{{ epel_repo_name }}"
+        description: "Extra Packages for Enterprise Linux {{ ansible_facts.distribution_major_version }}"
+        baseurl: "{{ epel_repo_url }}"
+        enabled: true
+        gpgcheck: true
+        gpgkey: "{{ epel_repo_gpg_key_url }}"
+
+- name: "Disable Main EPEL repo."
+  become: true
+  ansible.builtin.lineinfile:
+    path: "/etc/yum.repos.d/{{ epel_repo_name }}.repo"
+    regexp: '^enabled\s*='
+    line: 'enabled={{ epel_repo_disable | ternary(0, 1) }}'
+    insertafter: '^\[epel\]'
+    backrefs: true
+  when: epel_repo_disable is defined
+  tags: [repo_epel_config]

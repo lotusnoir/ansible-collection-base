@@ -17,7 +17,7 @@
     # The key is armored: recent apt versions only accept it with the .asc extension
     - name: "DEBIAN | Download gpg key"
       ansible.builtin.get_url:
-        url: "https://packages.broadcom.com/artifactory/api/security/keypair/SaltProjectKey/public"
+        url: "{{ salt_minion_repo_key_url }}"
         dest: "/etc/apt/keyrings/salt-archive-2023.asc"
         mode: "0644"
 
@@ -25,7 +25,7 @@
     - name: "DEBIAN | Create repo list"
       ansible.builtin.copy:
         dest: /etc/apt/sources.list.d/salt.list
-        content: "deb [signed-by=/etc/apt/keyrings/salt-archive-2023.asc arch=amd64] https://packages.broadcom.com/artifactory/saltproject-deb/ stable main\n"
+        content: "deb [signed-by=/etc/apt/keyrings/salt-archive-2023.asc arch=amd64] {{ salt_minion_repo_deb_url }} stable main\n"
         owner: root
         group: root
         mode: "0644"
@@ -63,9 +63,9 @@
       ansible.builtin.yum_repository:
         name: salt
         description: SaltStack repo
-        baseurl: https://packages.broadcom.com/artifactory/saltproject-rpm/
+        baseurl: "{{ salt_minion_repo_rpm_url }}"
         gpgcheck: true
-        gpgkey: https://packages.broadcom.com/artifactory/api/security/keypair/SaltProjectKey/public
+        gpgkey: "{{ salt_minion_repo_key_url }}"
         enabled: true
 
 - name: "Install minion package"

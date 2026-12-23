@@ -12,7 +12,7 @@
 
 - name: Parse existing fstab into list of dicts
   ansible.builtin.set_fact:
-    fstab_existing_entries: "{{ (_fstab_raw.content | b64decode) | parse_fstab }}"
+    fstab_existing_entries: "{{ (_fstab_raw.content | b64decode) | lotusnoir.base.parse_fstab }}"
   when: _fstab_stat.stat.exists
 
 - name: Initialize empty list if no existing fstab

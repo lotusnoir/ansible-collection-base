@@ -48,4 +48,6 @@
   ansible.builtin.command: "{{ rescan_scsi_command }}"
   become: true
   changed_when: false
-  when: scsi_devices['stdout'] | length > 0
+  when:
+    - scsi_devices['stdout'] | length > 0
+    - lvm_groups | length > 0

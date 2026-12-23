@@ -1,5 +1,7 @@
 ---
-users_ldap_host: freeipa-01.prod
+users_ldap_host: freeipa-01.prod  # or a full URI: ldaps://freeipa-01.prod
+# Host running ldapsearch
+users_ldap_executor: localhost
 users_ldap_binddn: "cn=users,cn=accounts,dc=example,dc=net"
 users_ldap_user: "uid=readonly,cn=users,cn=accounts,dc=exemple,dc=net"
 users_ldap_pwd: "xxxxxxxxxxx"

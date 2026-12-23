@@ -28,7 +28,7 @@
       loop:
         - {regexp: "^proxy_scheme =", line: "proxy_scheme ={{ repo_proxy_scheme }}"}
         - {regexp: "^proxy_hostname =", line: "proxy_hostname ={{ repo_proxy_server }}"}
-        - {regexp: "^proxy_port=", line: "proxy_port ={{ repo_proxy_port }}"}
+        - {regexp: "^proxy_port ?=", line: "proxy_port ={{ repo_proxy_port }}"}
         - {regexp: "^proxy_user =", line: "proxy_user ={{ repo_proxy_user | default('') }}"}
         - {regexp: "^proxy_password =", line: "proxy_password ={{ repo_proxy_password | default('') }}"}
       no_log: true

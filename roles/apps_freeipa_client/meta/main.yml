@@ -2,7 +2,7 @@
 galaxy_info:
   author: lotusnoir
   role_name: apps_freeipa_client
-  description: "Install and configure freeipa client in order to connect ssh via ldap auth"
+  description: "Installs the FreeIPA client and enrolls the host in a FreeIPA domain, so that users, groups, sudo rules and SSH logins come from the FreeIPA server."
   license: "Apache License, Version 2.0"
   min_ansible_version: "2.8"
 

@@ -3,10 +3,10 @@
   ansible.builtin.yum_repository:
     name: fluent-bit
     description: "Fluent Bit"
-    baseurl: "https://packages.fluentbit.io/centos/$releasever/"
+    baseurl: "{{ fluentbit_repository_rpm_url }}"
     enabled: true
     gpgcheck: true
-    gpgkey: "https://packages.fluentbit.io/fluentbit.key"
+    gpgkey: "{{ fluentbit_repository_key }}"
 
 - name: "REDHAT | Install fluentbit package"
   ansible.builtin.dnf:

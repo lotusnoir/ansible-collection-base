@@ -16,3 +16,11 @@
     - name: Include role
       ansible.builtin.include_role:
         name: ansible-system_cleanpacker
+      vars:
+        cleanpacker_truncate_logs: true
+        cleanpacker_rebuild_hostkeys: true
+        cleanpacker_delete_unusedlocales: true
+        cleanpacker_locales_keep:
+          - en
+          - fr
+        cleanpacker_clean_machine_id: true

@@ -1,0 +1,16 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  gather_subset: ['!all', network]
+  any_errors_fatal: true
+  tasks:
+    - name: Check the sudoers files are valid
+      ansible.builtin.command: 'visudo -c'
+      changed_when: false
+
+    - name: Check root can use sudo
+      ansible.builtin.command: 'sudo -n -l -U root'
+      register: __check
+      changed_when: false
+      failed_when: "'ALL' not in __check.stdout"

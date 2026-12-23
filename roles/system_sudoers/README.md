@@ -9,13 +9,6 @@
 <!-- START doctoc generated TOC please keep comment here to allow auto update -->
 <!-- DON'T EDIT THIS SECTION, INSTEAD RE-RUN doctoc TO UPDATE -->
 
-- [Description](#description)
-- [Requirements](#requirements)
-- [Role variables](#role-variables)
-- [Examples](#examples)
-- [License](#license)
-- [Author Information](#author-information)
-
 <!-- END doctoc generated TOC please keep comment here to allow auto update -->
 
 ## Description
@@ -26,19 +19,31 @@ Configures sudoers access and configuration
 
 none
 
+## Supported platforms
+
+| OS | Versions |
+|----|----------|
+| Ubuntu | jammy, noble, resolute |
+| Debian | bullseye, bookworm, trixie |
+| Rocky | 8, 9, 10 |
+| OracleLinux | 8, 9, 10 |
+| RedHat | 8, 9, 10 |
+
 ## Role variables
 
-See [variables](/defaults/main.yml) for more details.
+See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 ## Examples
 
-        ---
-        - hosts: system_sudoers
-          become: true
-          become_method: sudo
-          gather_facts: true
-          roles:
-            - role: ansible-system_sudoers
+```yaml
+---
+- hosts: system_sudoers
+  become: true
+  become_method: sudo
+  gather_facts: true
+  roles:
+    - role: ansible-system_sudoers # or lotusnoir.base.system_sudoers
+```
 
 ## License
 

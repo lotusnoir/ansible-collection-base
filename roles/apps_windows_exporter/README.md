@@ -18,6 +18,7 @@ Installs windows_exporter (Prometheus exporter for Windows) from its MSI, downlo
 Compares the installed version and the options of the `windows_exporter` service with the variables and, only when they differ, gets the MSI, checks its SHA256 and installs it. The MSI creates the service and a firewall rule for the port.
 
 ## Requirements
+
 - Collection `ansible.windows`
 
 ## Supported platforms
@@ -34,7 +35,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 | Variable | Default | Description |
 |----------|---------|--------------|
-| `windows_exporter_version` | `0.22.0` | Release to install. Also needed with a local package, to compare it with the installed one. |
+| `windows_exporter_version` | `0.32.2` | Release to install. Also needed with a local package, to compare it with the installed one. |
 | `windows_exporter_url` | GitHub release URL (amd64) | URL of the MSI. |
 | `windows_exporter_checksum_url` | `sha256sums.txt` next to the MSI | SHA256 list used to check the MSI. Set it to an empty string for a mirror which does not provide this file. |
 | `windows_exporter_localmsi_path` | `""` | Path of an MSI to use instead of the download. |
@@ -47,7 +48,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 | Variable | Default | Description |
 |----------|---------|--------------|
 | `windows_exporter_listen_port` | `9115` | Port of the exporter. |
-| `windows_exporter_enabled_collectors` | 33 collectors, see `defaults/main.yml` | Comma separated list of collectors. Recent releases have removed some of them (`cs`, `logon`...): adapt the list when changing the version. |
+| `windows_exporter_enabled_collectors` | 25 collectors, see `defaults/main.yml` | Comma separated list of collectors. The service does not start with an unknown one: since 0.31, `logon` is replaced by `terminal_services`, `netframework_clr*` by `netframework`, and `cs` no longer exists. |
 
 Internal variables (`vars/main.yml`): comparison of the installed version and options with the wanted ones.
 
@@ -57,7 +58,7 @@ Internal variables (`vars/main.yml`): comparison of the installed version and op
 >
 > The MSI refuses to replace a newer version: the role then fails.
 >
-> `TEXTFILE_DIR` is set to `C:\custom_metrics`, but the `textfile` collector is not in the default list: these metrics are not exported until it is added.
+> The directory of the `textfile` collector is set to `C:\custom_metrics`, but the `textfile` collector is not in the default list: these metrics are not exported until it is added.
 >
 > A local package is not checked.
 >
@@ -68,7 +69,7 @@ Internal variables (`vars/main.yml`): comparison of the installed version and op
 
 ## Generated files layout
 
-```
+```text
 C:\Program Files\windows_exporter\windows_exporter.exe
 
 ```
@@ -112,7 +113,7 @@ Install from an MSI stored on the Ansible controller.
   roles:
     - role: ansible-apps_windows_exporter
   vars:
-    windows_exporter_localmsi_path: "/opt/packages/windows_exporter-0.22.0-amd64.msi"
+    windows_exporter_localmsi_path: "/opt/packages/windows_exporter-0.32.2-amd64.msi"
 ```
 
 ## License

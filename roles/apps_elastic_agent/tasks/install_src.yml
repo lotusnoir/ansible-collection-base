@@ -25,7 +25,7 @@
   ansible.builtin.set_fact:
     __elastic_agent_version: "{{ __github_latest.json.tag_name | regex_replace('^v', '') if __github_latest is not skipped else elastic_agent_version }}"
 
-# Output is "Binary: 9.0.3 (build: ...)"
+# Output is "Binary: 9.6.0 (build: ...)"
 - name: "Install tasks"
   when: elastic_agent_install_force | bool or
         (__installed_version.stdout | default('', true)).split()[1:2] != [__elastic_agent_version]

@@ -1,0 +1,17 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  gather_subset: ['!all', network]
+  any_errors_fatal: true
+  tasks:
+    - name: Check the user is in the group
+      ansible.builtin.command: 'id -nG ldaptest'
+      register: __check
+      changed_when: false
+      failed_when: "'sudo' not in __check.stdout"
+
+    - name: Check the ssh key comes from the LDAP
+      ansible.builtin.command:
+        argv: [grep, -qE, '^ssh-ed25519 .* molecule', /home/ldaptest/.ssh/authorized_keys]
+      changed_when: false

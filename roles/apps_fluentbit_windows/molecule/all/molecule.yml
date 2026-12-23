@@ -14,7 +14,6 @@ scenario:
     - destroy
     - dependency
     - create
-    - prepare
     - converge
     - idempotence
     - destroy
@@ -32,13 +31,13 @@ provisioner:
       callbacks_enabled: timer, profile_tasks, profile_roles
       verbosity: 3
       forks: 20
+      pipelining: true
       host_key_checking: false
     ssh_connection:
       pipelining: true
       ssh_args: -o ControlMaster=auto -o ControlPersist=600s
   log: true
   playbooks:
-    prepare: prepare.yml
     converge: playbook.yml
   inventory:
     group_vars:

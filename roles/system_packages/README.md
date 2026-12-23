@@ -9,13 +9,6 @@
 <!-- START doctoc generated TOC please keep comment here to allow auto update -->
 <!-- DON'T EDIT THIS SECTION, INSTEAD RE-RUN doctoc TO UPDATE -->
 
-- [Description](#description)
-- [Requirements](#requirements)
-- [Role variables](#role-variables)
-- [Examples](#examples)
-- [License](#license)
-- [Author Information](#author-information)
-
 <!-- END doctoc generated TOC please keep comment here to allow auto update -->
 
 ## Description
@@ -24,52 +17,68 @@ Install base packages
 
 ## Requirements
 
-- lotusnoir.system_repo_epel
+none
+
+## Supported platforms
+
+| OS | Versions |
+|----|----------|
+| Ubuntu | jammy, noble, resolute |
+| Debian | bullseye, bookworm, trixie |
+| Rocky | 8, 9, 10 |
+| OracleLinux | 8, 9, 10 |
+| RedHat | 8, 9, 10 |
 
 ## Role variables
 
-See [variables](/defaults/main.yml) for more details.
+See [variables](/defaults/main.yml) for the full list with raw defaults.
+
+### Behavior
+
+| Variable | Default | Description |
+|----------|---------|--------------|
+| `package_repo_yum_cleanup` | `false` | RedHat family. Remove the packages listed by `package-cleanup --leaves`, then clean the yum cache. |
+| `package_purge_onremove` | `true` | Debian family. Purge configuration files when removing packages. |
 
 With default variables, this role dont change anything on the system. You need to set the config variables like in the exemple in order to start configuration.
 
 ## Examples
 
-
-        ---
-        - hosts: system_packages
-          become: true
-          become_method: sudo
-          gather_facts: true
-          roles:
-            - role: ansible-system_packages
-          vars:
-            packages_install_epel_repo: true
-            package_repo_yum_cleanup: true
-            packages_common:
-              - bash-completion
-            packages_family_debian:
-              - locate
-            packages_family_redhat:
-              - yum-utils
-            packages_distrib_debian:
-              - vim
-            packages_distrib_centos_7:
-              - redhat-lsb-core
-            packages_distrib_oraclelinux_7:
-              - redhat-lsb-core
-            packages_rm_common:
-              - bash-completion
-            packages_rm_family_debian:
-              - locate
-            packages_rm_family_redhat:
-              - yum-utils
-            packages_rm_distrib_debian:
-              - vim
-            packages_rm_distrib_centos_7:
-              - redhat-lsb-core
-            packages_rm_distrib_oraclelinux_7:
-              - redhat-lsb-core
-
+```yaml
+---
+- hosts: system_packages
+  become: true
+  become_method: sudo
+  gather_facts: true
+  roles:
+    - role: ansible-system_packages # or lotusnoir.base.system_packages
+  vars:
+    package_repo_yum_cleanup: true
+    packages_common:
+      - bash-completion
+    packages_family_debian:
+      - locate
+    packages_family_redhat:
+      - yum-utils
+    packages_distrib_debian:
+      - vim
+    packages_distrib_centos_7:
+      - redhat-lsb-core
+    packages_distrib_oraclelinux_7:
+      - redhat-lsb-core
+    packages_rm_common:
+      - bash-completion
+    packages_rm_family_debian:
+      - locate
+    packages_rm_family_redhat:
+      - yum-utils
+    packages_rm_distrib_debian:
+      - vim
+    packages_rm_distrib_centos_7:
+      - redhat-lsb-core
+    packages_rm_distrib_oraclelinux_7:
+      - redhat-lsb-core
+```
 
 ## License
 

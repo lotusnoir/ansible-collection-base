@@ -227,12 +227,17 @@
         create: true
         mode: 420
 
+# EL10 has no /etc/systemd/logind.conf: the file and its section are created when missing
 - name: Add extra security settings to logind.conf
-  ansible.builtin.lineinfile:
+  community.general.ini_file:
     path: /etc/systemd/logind.conf
-    regexp: "^{{ item.split('=')[0] }}="
-    line: "{{ item }}"
-    state: present
+    section: Login
+    option: "{{ item.split('=')[0] }}"
+    value: "{{ item.split('=')[1:] | join('=') }}"
+    no_extra_spaces: true
+    owner: root
+    group: root
+    mode: '0644'
   loop: "{{ extra_sec_rhel_logind }}"
   when: extra_sec_rhel_logind | length > 0
   notify: Restart systemd-logind

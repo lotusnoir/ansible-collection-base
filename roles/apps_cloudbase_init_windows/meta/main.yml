@@ -1,0 +1,19 @@
+---
+galaxy_info:
+  author: lotusnoir
+  role_name: apps_cloudbase_init_windows
+  description: "Installs Cloudbase-Init (the cloud-init equivalent for Windows) from the official MSI and enables its service for the next boot."
+  license: "Apache License, Version 2.0"
+  min_ansible_version: "2.8"
+
+  platforms:
+    - name: "Windows"
+      versions:
+        - "2019"
+
+  galaxy_tags:
+    - cloudinit
+    - cloudbase
+    - windows
+
+dependencies: []

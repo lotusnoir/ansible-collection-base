@@ -9,7 +9,7 @@ hostname_value: "{{ inventory_hostname }}"
 hostname_hosts_file: "/etc/hosts"
 hostname_base_content: |-
   127.0.0.1   localhost
-  {{ ansible_default_ipv4.address }}  {{ ansible_fqdn }}   {{ inventory_hostname }}
+  {{ ansible_facts.default_ipv4.address | default('127.0.1.1') }}  {{ ansible_facts.fqdn | default(inventory_hostname) }}   {{ inventory_hostname }}
 hostname_extra_content: ""
 hostname_ipv6_default_content: true
 

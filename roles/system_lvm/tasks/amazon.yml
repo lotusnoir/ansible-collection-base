@@ -35,6 +35,15 @@
         dest: "{{ ebsnvme_binary_helper_tmp }}/"
         mode: '0644'
       changed_when: false
+      when: ebsnvme_binary_helper_install_origin == 'internet'
+
+    - name: Amazon | copy nvme mapping binary helper from the controller
+      ansible.builtin.copy:
+        src: "{{ ebsnvme_binary_helper_local_files }}"
+        dest: "{{ ebsnvme_binary_helper_tmp }}/{{ ebsnvme_binary_helper_file }}"
+        mode: "0644"
+      changed_when: false
+      when: ebsnvme_binary_helper_install_origin == 'local'
 
     - name: Amazon | extract binary helper
       ansible.builtin.unarchive:

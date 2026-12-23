@@ -1,2 +1,14 @@
 ---
-sssd_nsswitch_path: /etc/authselect/user-nsswitch.conf
+sssd_pkg:
+  - sssd
+  - sssd-ldap
+  - sssd-tools
+  - sssd-dbus
+  - libsss_sudo
+  - oddjob-mkhomedir
+  - authselect
+
+# Features of the authselect profile
+_sssd_authselect_features: >-
+  {{ (['with-mkhomedir'] if sssd_create_homedir | bool else [])
+     + (['with-sudo'] if ansible_facts.distribution_major_version | int >= 10 else []) }}

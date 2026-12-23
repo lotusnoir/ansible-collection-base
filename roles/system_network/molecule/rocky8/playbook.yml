@@ -1,0 +1,40 @@
+---
+- name: Run role
+  hosts: all
+  become: true
+  any_errors_fatal: true
+  gather_facts: false
+
+  pre_tasks:
+    - name: Get minimal facts
+      ansible.builtin.setup:
+        gather_subset:
+          - '!all'
+          - distribution
+          - network
+
+    # The test images have no package list. Here and not in prepare.yml, which would be one more playbook to start
+    - name: Update apt cache
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 600
+      register: __apt_update
+      until: __apt_update is succeeded
+      retries: 3
+      delay: 10
+      changed_when: false
+      when: ansible_facts.os_family == 'Debian'
+
+  tasks:
+    - name: Include role
+      ansible.builtin.include_role:
+        name: ansible-system_network
+      vars:
+        network_primary_ip:
+          interface: eth0
+          address: 10.10.10.10
+          netmask: 255.255.255.0
+          gateway: 10.10.10.254
+        network_addtionnal_ips:
+          - address: 10.64.36.28
+            netmask: 255.255.255.0

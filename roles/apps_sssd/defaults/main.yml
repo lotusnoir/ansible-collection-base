@@ -1,7 +1,6 @@
 ---
 sssd_purge_before_install: false
 sssd_unset_apparmor: false
-sssd_pam_devsec_config: false
 sssd_svc_start: true
 sssd_umask: "027"
 
@@ -51,6 +50,14 @@ sssd_svc_override_content: |
 #   aliases:    files nisplus
 
 ### Configuration for all distrib
+# sssd runs as user sssd on EL >= 10 and Ubuntu >= 26: it must be able to read its configuration
+sssd_conf_group: >-
+  {{ 'sssd' if (ansible_facts.os_family == 'RedHat' and ansible_facts.distribution_major_version | int >= 10)
+     or (ansible_facts.distribution == 'Ubuntu' and ansible_facts.distribution_major_version | int >= 26) else 'root' }}
+sssd_conf_mode: >-
+  {{ '0640' if sssd_conf_group == 'sssd'
+     or (ansible_facts.distribution == 'Debian' and ansible_facts.distribution_major_version | int >= 13) else '0600' }}
+
 # sssd_conf_ifp:
 # sssd_conf_sudo:
 # sssd_conf_autofs:

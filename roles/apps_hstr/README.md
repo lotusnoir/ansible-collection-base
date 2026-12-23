@@ -18,6 +18,7 @@ Installs hstr (an interactive search in the shell history) and optionally adds i
 The configuration added to `.bashrc` is the one printed by the installed version of hstr (`hstr --show-configuration`): `hh` alias, history settings and `Ctrl-r` binding. No `.bashrc` is modified by default.
 
 ## Requirements
+
 - EPEL repository on Rocky Linux and Oracle Linux (see `ansible-system_repo_epel`)
 
 ## Supported platforms
@@ -28,6 +29,7 @@ The configuration added to `.bashrc` is the one printed by the installed version
 | Debian | bullseye, bookworm, trixie |
 | Rocky | 8, 9, 10 |
 | OracleLinux | 8, 9, 10 |
+| RedHat | 8, 9, 10 |
 
 ## Role variables
 
@@ -53,7 +55,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 ## Generated files layout
 
-```
+```text
 /etc/skel/.bashrc          (block, when hstr_enable_skel is true)
 /root/.bashrc              (block, when hstr_enable_user_root is true)
 /home/<directory>/.bashrc  (block, when hstr_enable_users_all is true)

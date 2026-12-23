@@ -21,6 +21,16 @@ Supports Ubuntu (focal, jammy, noble, resolute), Debian (buster, bullseye, bookw
 
 none
 
+## Supported platforms
+
+| OS | Versions |
+|----|----------|
+| Ubuntu | jammy, noble, resolute |
+| Debian | bullseye, bookworm, trixie |
+| Rocky | 8, 9, 10 |
+| OracleLinux | 8, 9, 10 |
+| RedHat | 8, 9, 10 |
+
 ## Role variables
 
 See [variables](/defaults/main.yml) for the full list with raw defaults.
@@ -29,9 +39,9 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 | Variable | Default | Description |
 |----------|---------|--------------|
-| `repo_proxy_scheme` | `http` | URI scheme used to build the proxy URL (`http` or `https`). |
-| `repo_proxy_server` | `squid.exemple.com` | Proxy server hostname or IP. Placeholder value — must be overridden for real use. |
-| `repo_proxy_port` | `3128` | Proxy server port. |
+| `repo_proxy_scheme` | `""` | URI scheme used to build the proxy URL (`http` or `https`). |
+| `repo_proxy_server` | `""` | Proxy server hostname or IP. Empty by default: must be set to use a proxy. |
+| `repo_proxy_port` | `""` | Proxy server port. |
 | `repo_proxy_user` | `""` | Proxy username, used only for the RedHat `rhsm.conf` proxy_user directive (not used by apt or yum.conf). |
 | `repo_proxy_password` | `""` | Proxy password, used only for the RedHat `rhsm.conf` proxy_password directive (stored in clear text in the file). |
 
@@ -66,7 +76,7 @@ No internal/OS-specific variables are loaded for this role (no `vars/*.yml` file
 
 ## Generated files layout
 
-```
+```text
 /etc/apt/apt.conf.d/01proxy     (Debian family, path configurable via apt_proxy_file)
 /etc/apt/apt.conf               (modified: existing Acquire::http*Proxy lines removed)
 /etc/yum.conf                   (RedHat family: proxy= line added/updated)
@@ -93,9 +103,8 @@ Explicitly disable proxy configuration on hosts that don't need it (role becomes
   gather_facts: true
   roles:
     - role: ansible-system_repo_proxy # or lotusnoir.base.system_repo_proxy
-vars:
+  vars:
     repo_proxy_configure: false
-
 ```
 
 Configure apt proxy, remove a legacy proxy file, and refresh the apt cache immediately.
@@ -108,14 +117,13 @@ Configure apt proxy, remove a legacy proxy file, and refresh the apt cache immed
   gather_facts: true
   roles:
     - role: ansible-system_repo_proxy # or lotusnoir.base.system_repo_proxy
-vars:
+  vars:
     repo_proxy_scheme: "http"
     repo_proxy_server: "squid.example.com"
     repo_proxy_port: "3128"
     repo_proxy_update_cache: true
     apt_proxy_remove:
       - /etc/apt/apt.conf.d/99proxy
-
 ```
 
 Configure yum proxy and Red Hat Subscription Manager proxy with credentials.
@@ -128,7 +136,7 @@ Configure yum proxy and Red Hat Subscription Manager proxy with credentials.
   gather_facts: true
   roles:
     - role: ansible-system_repo_proxy # or lotusnoir.base.system_repo_proxy
-vars:
+  vars:
     repo_proxy_scheme: "http"
     repo_proxy_server: "squid.example.com"
     repo_proxy_port: "3128"

@@ -1,14 +1,22 @@
 ---
-pam_base_account:
-  - "account required pam_unix.so"
+pam_hardening_packages:
+  - pam                 # fournit pam_faillock, pam_faildelay (souvent déjà présent)
+  - libpwquality         # fournit pam_pwquality
 
-pam_base_auth:
-  - "auth required pam_env.so"
-  - "auth sufficient pam_unix.so nullok try_first_pass"
-  - "auth requisite pam_succeed_if.so uid >= 1000 quiet_success"
-  - "auth required pam_deny.so"
+pam_services:
+  - system-auth
+  - password-auth
 
-pam_base_password:
-  - "password requisite pam_pwquality.so try_first_pass local_users_only retry=3 authtok_type="
-  - "password sufficient pam_unix.so sha512 shadow nullok try_first_pass use_authtok"
-  - "password required pam_deny.so"
+# Chemin B (pam_reuse_existing: false) : stacks complètes, par fichier cible
+# (RedHat mélange auth/account/password dans un même fichier, contrairement à Debian)
+pam_base_system_auth:
+  - "auth        required                                     pam_env.so"
+  - "auth        sufficient                                   pam_unix.so nullok try_first_pass"
+  - "auth        requisite                                    pam_succeed_if.so uid >= 1000 quiet_success"
+  - "auth        required                                     pam_deny.so"
+  - "account     required                                     pam_unix.so"
+  - "password    requisite                                    pam_pwquality.so try_first_pass local_users_only retry=3 authtok_type="
+  - "password    sufficient                                   pam_unix.so sha512 shadow nullok try_first_pass use_authtok"
+  - "password    required                                     pam_deny.so"
+
+pam_base_password_auth: "{{ pam_base_system_auth }}"

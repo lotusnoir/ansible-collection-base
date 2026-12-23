@@ -1,0 +1,16 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  gather_subset: ['!all', network]
+  any_errors_fatal: true
+  tasks:
+    - name: Check the module is loaded at boot
+      ansible.builtin.command:
+        argv: [grep, -qE, '^overlay$', /etc/modules-load.d/modules.conf]
+      changed_when: false
+
+    - name: Check the options of the module
+      ansible.builtin.command:
+        argv: [grep, -qE, '^options nf_conntrack hashsize=65536', /etc/modprobe.d/nf_conntrack.conf]
+      changed_when: false

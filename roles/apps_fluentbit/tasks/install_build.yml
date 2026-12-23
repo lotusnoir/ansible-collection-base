@@ -34,10 +34,18 @@
 
 - name: "Download the version ({{ fluentbit_version }})"
   ansible.builtin.get_url:
-    url: "{{ fluentbit_pkg_name_url }}"
+    url: "{{ fluentbit_dl_url }}"
     dest: /tmp/{{ fluentbit_pkg_name }}
     timeout: 120
     mode: "0644"
+  when: fluentbit_install_origin == 'internet'
+
+- name: "Copy the sources from the controller"
+  ansible.builtin.copy:
+    src: "{{ fluentbit_local_files }}"
+    dest: /tmp/{{ fluentbit_pkg_name }}
+    mode: "0644"
+  when: fluentbit_install_origin == 'local'
 
 - name: "Unarchive {{ fluentbit_pkg_name }}"
   ansible.builtin.unarchive:
@@ -69,42 +77,6 @@
 - name: "Build the sources (5min)"
   community.general.make:
     chdir: "/tmp/fluent-bit-{{ fluentbit_version }}/build/"
-
-#    ### Probleme with glic when building locally
-#    - name: "LOCAL - Download the version ({{ fluentbit_version }})"
-#      become: false
-#      get_url:
-#        url: '{{ fluentbit_pkg_name_url }}'
-#        dest: /tmp/{{ fluentbit_pkg_name }}
-#        timeout: 120
-#        mode: 0644
-#      delegate_to: localhost
-#      run_once: true
-#
-#    - name: "LOCAL - Unarchive {{ fluentbit_pkg_name }}"
-#      become: false
-#      unarchive:
-#        remote_src: true
-#        src: "/tmp/{{ fluentbit_pkg_name }}"
-#        dest: "/tmp/"
-#        mode: '1777'
-#      delegate_to: localhost
-#      run_once: true
-#
-#    - name: "LOCAL - Add options on make"
-#      become: false
-#      command: cmake -DFLB_OUT_KAFKA=On -DFLB_HTTP_SERVER=on -DFLB_SHARED_LIB=off -DFLB_EXAMPLES=off ..
-#      args:
-#        chdir: "/tmp/fluent-bit-{{ fluentbit_version }}/build/"
-#      delegate_to: localhost
-#      run_once: true
-#
-#    - name: "LOCAL - Build the sources (5min)"
-#      become: false
-#      make:
-#        chdir: "/tmp/fluent-bit-{{ fluentbit_version }}/build/"
-#      delegate_to: localhost
-#      run_once: true
 
 - name: "Stop fluent-bit service if present"
   ansible.builtin.service:

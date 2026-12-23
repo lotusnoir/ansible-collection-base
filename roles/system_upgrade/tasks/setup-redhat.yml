@@ -4,6 +4,8 @@
   ansible.builtin.dnf:
     name: "{{ required_package }}"
     state: present
+    # dnf keeps its cache 48h: without a refresh, the packages published since are not upgraded
+    update_cache: true
   register: __pkg_result
   retries: 12
   delay: 10

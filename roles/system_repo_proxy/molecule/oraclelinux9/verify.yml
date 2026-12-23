@@ -1,0 +1,11 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  gather_subset: ['!all', network]
+  any_errors_fatal: true
+  tasks:
+    - name: Check the proxy
+      ansible.builtin.command:
+        argv: [grep, -qE, 'http://127.0.0.1:3128', "{{ '/etc/apt/apt.conf.d/01proxy' if ansible_facts.os_family == 'Debian' else '/etc/yum.conf' }}"]
+      changed_when: false

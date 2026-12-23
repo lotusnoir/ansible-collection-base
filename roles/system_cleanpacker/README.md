@@ -21,6 +21,16 @@ This role does nothing by default — every cleanup step is gated behind its own
 
 none
 
+## Supported platforms
+
+| OS | Versions |
+|----|----------|
+| Ubuntu | jammy, noble, resolute |
+| Debian | bullseye, bookworm, trixie |
+| Rocky | 8, 9, 10 |
+| OracleLinux | 8, 9, 10 |
+| RedHat | 8, 9, 10 |
+
 ## Role variables
 
 See [variables](/defaults/main.yml) for the full list with raw defaults.
@@ -69,6 +79,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 |----------|---------|--------------|
 | `cleanpacker_clean_machine_id` | `"false"` | Truncate `/etc/machine-id`, remove `/var/lib/dbus/machine-id`, and re-create it as a symlink to `/etc/machine-id` — ensures each clone generates its own unique machine ID on first boot. |
 | `cleanpacker_clean_consul_node_id` | `false` | If `/opt/consul/node-id` exists: stop the `consul` service and remove the file, so each clone registers with a fresh Consul node ID. |
+| `cleanpacker_change_root_max_age` | `365` | Maximum password age (days) set on the root account. |
 
 ### Package manager
 
@@ -97,7 +108,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 ## Generated files layout
 
-```
+```text
 /etc/cloud/cloud.cfg.d/90_dpkg.cfg       (if cleanpacker_clean_cloudinit)
 /etc/machine-id                          (if cleanpacker_clean_machine_id)
 /etc/NetworkManager/conf.d/90-dns-none.conf (if cleanpacker_disable_dns_netmanager)
@@ -117,9 +128,25 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 |---------|--------------|
 | `Reconfig ssh` | Runs `dpkg-reconfigure openssh-server -u` on Debian family, triggered after SSH host keys are removed (`cleanpacker_rebuild_hostkeys`). |
 | `Restart sshd` | Restarts the `sshd` service after host keys have been regenerated. |
-| `Rebuild initramfs` | Runs `dracut -f` (declared but not currently notified by any task in this role — reserved for future use or downstream customization). |
 
 ## Examples
+
+Minimal recommended set of options before capturing a VM template image, regardless of hypervisor.
+
+```yaml
+---
+- hosts: system_cleanpacker
+  become: true
+  become_method: sudo
+  gather_facts: true
+  roles:
+    - role: ansible-system_cleanpacker # or lotusnoir.base.system_cleanpacker
+  vars:
+    cleanpacker_rebuild_hostkeys: true
+    cleanpacker_clean_machine_id: true
+    cleanpacker_truncate_logs: true
+    cleanpacker_remove_rc_local: true
+```
 
 Default run — does nothing, every cleanup step is opt-in.
 
@@ -143,7 +170,7 @@ Full cleanup for a VMware-hosted Ubuntu 22+ template image.
   gather_facts: true
   roles:
     - role: ansible-system_cleanpacker # or lotusnoir.base.system_cleanpacker
-vars:
+  vars:
     cleanpacker_hypervisor: "vmware"
     cleanpacker_truncate_logs: true
     cleanpacker_rebuild_hostkeys: true

@@ -19,17 +19,20 @@
         - vars
     params: "{{ lookup('first_found', params_, errors='ignore') | default([], true) }}"
   when:
+    - __system_autologin_supported | bool
     - params | length > 0
   tags: always
 
 ### Install
 - name: Import install tasks
   ansible.builtin.include_tasks: install.yml
+  when: __system_autologin_supported | bool
   tags: always
 
 ### Success run flag
 - name: Manage success run flag
   when:
+    - __system_autologin_supported | bool
     - ansible_facts.os_family in ["Debian", "RedHat"]
     - success_run_flag is defined
     - success_run_flag | bool
@@ -50,7 +53,7 @@
       become: true
       ansible.builtin.copy:
         dest: "/var/cache/ansible/{{ role_path | basename }}"
-        content: "{{ ansible_date_time.iso8601 }}"
+        content: "{{ ansible_facts.date_time.iso8601 }}"
         owner: root
         group: root
         mode: '0644'

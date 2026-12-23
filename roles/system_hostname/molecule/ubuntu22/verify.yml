@@ -1,0 +1,17 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  gather_subset: ['!all', network]
+  any_errors_fatal: true
+  tasks:
+    - name: Check the hostname
+      ansible.builtin.command: 'hostnamectl --static'
+      register: __check
+      changed_when: false
+      failed_when: __check.stdout != inventory_hostname
+
+    - name: Check the hosts file
+      ansible.builtin.command:
+        argv: [grep, -qE, '^[0-9.]+ .*{{ inventory_hostname }}', /etc/hosts2]
+      changed_when: false

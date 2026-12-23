@@ -1,0 +1,20 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  gather_subset: ['!all', network]
+  any_errors_fatal: true
+  tasks:
+    - name: Check the repositories are configured
+      ansible.builtin.command:
+        argv: [grep, -qE, '^deb .*(debian|ubuntu)', /etc/apt/sources.list]
+      changed_when: false
+
+    - name: Check apt can use them
+      ansible.builtin.apt:
+        update_cache: true
+      changed_when: false
+
+    - name: Check the extra files are deployed
+      ansible.builtin.command: 'ls /etc/apt/apt.conf.d/99releaseinfochange /etc/apt/apt.conf.d/02_nocache /etc/apt/apt.conf.d/02_compress_indexes /etc/apt/apt.conf.d/02_no_additional /etc/dpkg/dpkg.cfg.d/01_nodoc'
+      changed_when: false

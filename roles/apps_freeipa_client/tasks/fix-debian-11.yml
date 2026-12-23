@@ -1,0 +1,27 @@
+---
+- name: "BUGFIX for deb11: Ensure session are none"
+  ansible.builtin.lineinfile:
+    path: /etc/sssd/sssd.conf
+    regexp: "^session_provider ="
+    line: session_provider = none
+    insertafter: "^auth_provider ="
+  notify: Restart sssd
+
+- name: "BUGFIX for deb11: Service line from default template shouldnt be set"
+  ansible.builtin.lineinfile:
+    path: /etc/sssd/sssd.conf
+    regexp: "^services = nss"
+    state: absent
+  notify: Restart sssd
+
+- name: 'BUGFIX for deb11: Create /etc/apache2/nssdb'
+  ansible.builtin.file:
+    path: /etc/apache2/nssdb
+    state: directory
+    mode: "0755"
+
+- name: 'BUGFIX for deb11: Error opening "/etc/apache2/nssdb/pwdfile.txt": No such file or directory'
+  ansible.builtin.file:
+    src: "/etc/ipa/nssdb/pwdfile.txt"
+    dest: "/etc/apache2/nssdb/pwdfile.txt"
+    state: link

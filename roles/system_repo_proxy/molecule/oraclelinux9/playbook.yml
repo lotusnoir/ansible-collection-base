@@ -12,7 +12,23 @@
           - '!all'
           - distribution
 
+    # The test images have no package list. Here and not in prepare.yml, which would be one more playbook to start
+    - name: Update apt cache
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 600
+      register: __apt_update
+      until: __apt_update is succeeded
+      retries: 3
+      delay: 10
+      changed_when: false
+      when: ansible_facts.os_family == 'Debian'
+
   tasks:
     - name: Include role
       ansible.builtin.include_role:
         name: ansible-system_repo_proxy
+      vars:
+        repo_proxy_scheme: "http"
+        repo_proxy_server: "127.0.0.1"
+        repo_proxy_port: "3128"

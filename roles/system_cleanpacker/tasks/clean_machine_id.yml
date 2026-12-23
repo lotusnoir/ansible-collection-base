@@ -5,15 +5,17 @@
     dest: /etc/machine-id
     mode: "0644"
 
-- name: Remove /var/lib/dbus/machine-id
-  ansible.builtin.file:
-    path: /var/lib/dbus/machine-id
-    state: absent
+- name: Check if /var/lib/dbus exists
+  ansible.builtin.stat:
+    path: /var/lib/dbus
+  register: __cleanpacker_dbus_dir
 
-- name: Create a symbolic link for /var/lib/dbus/machine-id
+- name: Link /var/lib/dbus/machine-id to /etc/machine-id
   ansible.builtin.file:
-    src: /var/lib/dbus/machine-id
-    dest: /etc/machine-id
+    src: /etc/machine-id
+    dest: /var/lib/dbus/machine-id
     owner: root
     group: root
     state: link
+    force: true
+  when: __cleanpacker_dbus_dir.stat.exists

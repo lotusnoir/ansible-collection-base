@@ -7,6 +7,9 @@ snoopy_version: "2.5.2"
 snoopy_url: "https://github.com/a2o/snoopy/releases/download/snoopy-{{ snoopy_version }}/snoopy-{{ snoopy_version }}.tar.gz"
 # To set with snoopy_version, empty to disable the verification (upstream does not publish checksums)
 snoopy_checksum: "{{ 'sha256:9bee136cc3a676e8a11e5ad23339f32fe1a6aea473abca1cc625beb71ebbafc9' if snoopy_version == '2.5.2' else '' }}"
+snoopy_install_origin: internet  # or local
+# if snoopy_install_origin: local, file on the controller
+snoopy_local_files: "~/Downloads/shared-files/{{ role_path | basename }}/snoopy-{{ snoopy_version }}.tar.gz"
 snoopy_build_dir: "snoopy-{{ snoopy_version }}"
 snoopy_tmp_dir: /tmp
 snoopy_uninstall_pkg: true
@@ -14,6 +17,9 @@ snoopy_configure_options: "--enable-config-file --sysconfdir=/etc --enable-filte
 
 ### Repo install
 snoopy_repository_key: "https://a2o.github.io/snoopy-packages/snoopy-packages-key.pub"
+# RedHat family
+snoopy_repository_rpm_url: "https://a2o.github.io/snoopy-packages/repo/centos/{{ ansible_facts.distribution_major_version }}/stable/"
+# Debian family
 # No upstream repository for more recent releases: the package of the distribution is used
 snoopy_repository: >-
   {{ 'deb https://a2o.github.io/snoopy-packages/repo/' ~ (ansible_facts.distribution | lower) ~ ' ' ~ ansible_facts.distribution_release ~ ' stable'

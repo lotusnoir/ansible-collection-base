@@ -21,6 +21,16 @@ Supports Ubuntu (focal, jammy, noble, resolute), Debian (buster, bullseye, bookw
 
 none
 
+## Supported platforms
+
+| OS | Versions |
+|----|----------|
+| Ubuntu | jammy, noble, resolute |
+| Debian | bullseye, bookworm, trixie |
+| Rocky | 8, 9, 10 |
+| OracleLinux | 8, 9, 10 |
+| RedHat | 8, 9, 10 |
+
 ## Role variables
 
 See [variables](/defaults/main.yml) for the full list with raw defaults.
@@ -49,6 +59,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 | Variable | Default | Description |
 |----------|---------|--------------|
 | `logrotate_execute` | `false` | When true, a forced logrotate run (logrotate -vf /etc/logrotate.conf) is triggered via a handler, but only if logrotate_default_conf or an entry of logrotate_apps_conf actually changed during this execution — a no-op run never forces rotation. |
+| `logrotate_cron_daily` | `false` | RedHat family only. Write a `/etc/cron.daily/logrotate` script. |
 
 No internal-only variables — vars/main.yml does not exist in this role.
 
@@ -69,7 +80,7 @@ No internal-only variables — vars/main.yml does not exist in this role.
 
 ## Generated files layout
 
-```
+```text
 /etc/logrotate.conf                            (only if logrotate_default_conf is non-empty)
 /etc/logrotate.d/<name>                         (one per entry in logrotate_apps_conf)
 /var/cache/ansible/<role_name>                  (success run flag, Debian/RedHat only, when success_run_flag is true)
@@ -80,8 +91,7 @@ No internal-only variables — vars/main.yml does not exist in this role.
 
 | Tag | Scope |
 |-----|-------|
-| `setup` | Distribution support check, success run flag creation. |
-| `logrotate` | Entire install.yml. |
+| `always` | Distribution support check, success run flag creation. |
 | `logrotate_package` | logrotate package installation. |
 | `logrotate_config` | /etc/logrotate.conf template deployment only. |
 | `logrotate_apps` | /etc/logrotate.d/ files deployment only. |
@@ -105,8 +115,7 @@ Default behavior: only ensure logrotate is installed, no configuration changed.
   gather_facts: true
   roles:
     - role: ansible-system_logrotate # or lotusnoir.base.system_logrotate
-vars: {}
-
+  vars: {}
 ```
 
 Add rotation rules for two applications, one of them with a postrotate hook, and force an immediate rotation once deployed.
@@ -119,7 +128,7 @@ Add rotation rules for two applications, one of them with a postrotate hook, and
   gather_facts: true
   roles:
     - role: ansible-system_logrotate # or lotusnoir.base.system_logrotate
-vars:
+  vars:
     logrotate_execute: true
     logrotate_apps_conf:
       - name: myapp
@@ -143,7 +152,6 @@ vars:
           - missingok
         postrotate: |
           [ -f /run/nginx.pid ] && kill -USR1 `cat /run/nginx.pid`
-
 ```
 
 Override global logrotate defaults and enforce /var/log permissions.
@@ -156,7 +164,7 @@ Override global logrotate defaults and enforce /var/log permissions.
   gather_facts: true
   roles:
     - role: ansible-system_logrotate # or lotusnoir.base.system_logrotate
-vars:
+  vars:
     logrotate_var_log_perms_update: true
     logrotate_default_conf: |
       weekly

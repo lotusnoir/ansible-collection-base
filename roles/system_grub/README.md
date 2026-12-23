@@ -21,6 +21,16 @@ The same role is used for every host regardless of boot mode — BIOS vs UEFI is
 
 none
 
+## Supported platforms
+
+| OS | Versions |
+|----|----------|
+| Ubuntu | jammy, noble, resolute |
+| Debian | bullseye, bookworm, trixie |
+| Rocky | 8, 9, 10 |
+| OracleLinux | 8, 9, 10 |
+| RedHat | 8, 9, 10 |
+
 ## Role variables
 
 See [variables](/defaults/main.yml) for the full list with raw defaults.
@@ -38,7 +48,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 |----------|---------|--------------|
 | `grub_default` | `0` | Index of the default menu entry (`GRUB_DEFAULT`). |
 | `grub_timeout` | `2` | Seconds the menu is displayed before booting the default entry (`GRUB_TIMEOUT`). |
-| `grub_distributor` | `` `( . /etc/os-release; echo ${NAME:-Ubuntu} ) 2>/dev/null || echo Ubuntu` `` | Shell expression evaluated by `grub-mkconfig` to build menu titles (`GRUB_DISTRIBUTOR`). |
+| `grub_distributor` | `` `( . /etc/os-release; echo ${NAME:-Ubuntu} ) 2>/dev/null \|\| echo Ubuntu` `` | Shell expression evaluated by `grub-mkconfig` to build menu titles (`GRUB_DISTRIBUTOR`). |
 | `grub_cmdline_linux_default` | List of hardening parameters (`apparmor=1`, `iommu=force`, `mds=full,nosmt`, `pti=on`, `slab_nomerge=yes`, `spectre_v2=on`, ...) | Parameters applied to normal boot entries only (`GRUB_CMDLINE_LINUX_DEFAULT`). |
 | `grub_cmdline_linux` | `[]` | Parameters applied to all entries including recovery mode (`GRUB_CMDLINE_LINUX`). Kept minimal on purpose so `fsck.mode=force`/`mce=0` don't interfere with manual recovery. |
 
@@ -46,7 +56,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 | Variable | Default | Description |
 |----------|---------|--------------|
-| `grub_superuser_name` | `root` | Superuser account name required to edit menu entries or access the GRUB console. |
+| `grub_superuser_name` | undefined | Superuser account name required to edit menu entries or access the GRUB console. |
 | `grub_superuser_password_hash` | undefined (must be set via Vault) | PBKDF2 hash generated with `grub-mkpasswd-pbkdf2`, injected into `/etc/grub.d/01_password`. Normal boot stays unrestricted; only editing/console access requires this password (ANSSI/CIS "Set Boot Loader Password"). |
 
 ### grub.d customization
@@ -59,7 +69,8 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 | Variable | Default | Description |
 |----------|---------|--------------|
-| `grub_sec_bootloader` | `true` | Restrict `grub.cfg` permissions to `0600` (root-only read), re-applied after every `update-grub` run since regeneration resets permissions. |
+| `grub_sec_bootloader` | `false` | Restrict `grub.cfg` permissions to `0600` (root-only read). Applied before the pending `Update grub` handler runs, so a regeneration may reset it until the next run. |
+| `grub_reboot` | `false` | Reboot the host after GRUB has been updated. |
 | `grub_boot_mode` | auto-detected (`bios`/`uefi`) | Internal fact, not meant to be overridden — detected from `/boot/efi` + `grub-efi-*` package presence, with BIOS fallback if the expected `grub.cfg` is not found. |
 | `grub_boot_path` | auto-detected (e.g. `/boot/grub/grub.cfg`, `/boot/efi/EFI/debian/grub.cfg`, `/boot/grub2/grub.cfg`) | Internal fact, resolved from `_grub_cfg_path[grub_boot_mode][distribution]`. |
 
@@ -78,7 +89,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 ## Generated files layout
 
-```
+```text
 /etc/default/grub
 /etc/grub.d/01_password        (if grub_add_filed defines it)
 /etc/grub.d/<custom files>      (as defined in grub_add_filed)
@@ -97,10 +108,33 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 | Handler | Description |
 |---------|--------------|
-| `Update grub` | Runs `update-grub` (Debian family) or `grub2-mkconfig -o <grub_boot_path>` (RedHat family) whenever `/etc/default/grub` or `/etc/grub.d/*` change. Notifies `Secure grub.cfg permissions after update`. |
-| `Secure grub.cfg permissions after update` | Re-applies `0600` on the generated `grub.cfg` after regeneration, since `update-grub`/`grub2-mkconfig` resets permissions to their default on every run. |
+| `Update grub` | Runs `update-grub` (Debian family) or `grub2-mkconfig -o <grub_boot_path>` (RedHat family) whenever `/etc/default/grub` or `/etc/grub.d/*` change. Skipped in containers. Notifies `Reboot`. |
+| `Reboot` | Reboots the host after a GRUB update, only if `grub_reboot` is true. |
 
 ## Examples
+
+Restricts menu editing, recovery mode and the GRUB console to authenticated users, without requiring a password for normal boot — satisfies the ANSSI/CIS "Set Boot Loader Password" recommendation. Generate the hash once, out of band, with `grub-mkpasswd-pbkdf2`.
+
+```yaml
+---
+- hosts: system_grub
+  become: true
+  become_method: sudo
+  gather_facts: true
+  roles:
+    - role: ansible-system_grub # or lotusnoir.base.system_grub
+  vars:
+    grub_superuser_name: root
+    grub_superuser_password_hash: "{{ vault_grub_superuser_password_hash }}"
+    grub_add_filed:
+      - file: 01_password
+        value: |
+          set superusers="{{ grub_superuser_name }}"
+          password_pbkdf2 {{ grub_superuser_name }} {{ grub_superuser_password_hash }}
+      - file: 10_linux
+        regex: '(CLASS="--class gnu-linux --class gnu --class os)(")'
+        value: '\1 --unrestricted\2'
+```
 
 Default kernel command-line hardening, recovery mode left untouched.
 
@@ -124,7 +158,7 @@ Add or override a single kernel parameter without redefining the whole list.
   gather_facts: true
   roles:
     - role: ansible-system_grub # or lotusnoir.base.system_grub
-vars:
+  vars:
     grub_cmdline_linux_default:
       - "ipv6.disable=1"
       - "apparmor=1"

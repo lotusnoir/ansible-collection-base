@@ -2,7 +2,7 @@
 galaxy_info:
   author: lotusnoir
   role_name: apps_sssd
-  description: "Installs and configures SSSD (System Security Services Daemon) to connect user/group/sudo/authentication lookups to an LDAP backend (or any other configured provider), including OS-specific PAM/nsswitch/ authselect integration, a systemd override, and socket management."
+  description: "Installs and configures SSSD (System Security Services Daemon), so that users, groups, sudo rules and authentication come from LDAP or any other SSSD provider: sssd.conf, PAM, nsswitch or authselect, and systemd override."
   license: "Apache License, Version 2.0"
   min_ansible_version: "2.8"
 

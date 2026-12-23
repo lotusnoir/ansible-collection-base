@@ -27,6 +27,11 @@ galaxy_info:
         - "10"
         - "8"
         - "9"
+    - name: "RedHat"
+      versions:
+        - "10"
+        - "8"
+        - "9"
 
   galaxy_tags:
     - system

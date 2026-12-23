@@ -1,0 +1,24 @@
+---
+- name: "ORACLELINUX10 | Install EPEL repository"
+  become: true
+  ansible.builtin.dnf:
+    name: oracle-epel-release-el10
+    state: present
+  register: __pkg_result
+  retries: 12
+  delay: 10
+  until: __pkg_result is success
+  when: not (epel_repo_disable | default(false) | bool)
+  tags: [repo_epel_package]
+
+- name: "ORACLELINUX10 | Remove EPEL repository when disabled"
+  become: true
+  ansible.builtin.dnf:
+    name: oracle-epel-release-el10
+    state: absent
+  register: __pkg_result
+  retries: 12
+  delay: 10
+  until: __pkg_result is success
+  when: epel_repo_disable | default(false) | bool
+  tags: [repo_epel_package]

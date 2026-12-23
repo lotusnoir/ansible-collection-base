@@ -21,6 +21,16 @@ Supports Ubuntu (focal, jammy, noble, resolute), Debian (buster, bullseye, bookw
 
 none
 
+## Supported platforms
+
+| OS | Versions |
+|----|----------|
+| Ubuntu | jammy, noble, resolute |
+| Debian | bullseye, bookworm, trixie |
+| Rocky | 8, 9, 10 |
+| OracleLinux | 8, 9, 10 |
+| RedHat | 8, 9, 10 |
+
 ## Role variables
 
 See [variables](/defaults/main.yml) for the full list with raw defaults.
@@ -36,7 +46,7 @@ No internal-only variables — vars/main.yml does not exist in this role.
 
 ### Notes
 
-> ['journald_config content is NOT validated before being written: there is no reliable systemd tool to validate journald.conf syntax ahead of time (systemd-analyze verify validates unit files, not journald.conf, and rejects the staging file Ansible uses). An invalid key or malformed value is applied as-is, and the subsequent journald restart could fail to start or silently ignore the bad directive — review `man journald.conf` carefully and test with --check/--diff before rolling out to a fleet.']
+> journald_config content is NOT validated before being written: there is no reliable systemd tool to validate journald.conf syntax ahead of time (systemd-analyze verify validates unit files, not journald.conf, and rejects the staging file Ansible uses). An invalid key or malformed value is applied as-is, and the subsequent journald restart could fail to start or silently ignore the bad directive — review `man journald.conf` carefully and test with --check/--diff before rolling out to a fleet.
 >
 > journald_config and journald_wipe_persistent are independent: you can wipe the persistent journal without changing the configuration, or change the configuration without wiping anything.
 >
@@ -49,7 +59,7 @@ No internal-only variables — vars/main.yml does not exist in this role.
 
 ## Generated files layout
 
-```
+```text
 /etc/systemd/journald.conf             (only if journald_config is non-empty)
 /var/cache/ansible/<role_name>          (success run flag, Debian/RedHat only, when success_run_flag is true)
 
@@ -59,8 +69,7 @@ No internal-only variables — vars/main.yml does not exist in this role.
 
 | Tag | Scope |
 |-----|-------|
-| `setup` | Distribution support check, success run flag creation. |
-| `journald` | Entire install.yml. |
+| `always` | Distribution support check, success run flag creation. |
 | `journald_config` | journald.conf template deployment only. |
 | `journald_wipe` | Persistent journal directory wipe only. |
 
@@ -82,8 +91,7 @@ Default behavior: journald_config is empty, the role changes nothing.
   gather_facts: true
   roles:
     - role: ansible-system_journald # or lotusnoir.base.system_journald
-vars: {}
-
+  vars: {}
 ```
 
 Force persistent storage with size/retention limits and forward to syslog.
@@ -96,7 +104,7 @@ Force persistent storage with size/retention limits and forward to syslog.
   gather_facts: true
   roles:
     - role: ansible-system_journald # or lotusnoir.base.system_journald
-vars:
+  vars:
     journald_config:
       Storage: persistent
       Compress: "yes"
@@ -104,7 +112,6 @@ vars:
       SystemMaxFileSize: 50M
       MaxFileSec: 1week
       ForwardToSyslog: "yes"
-
 ```
 
 Keep logs in memory only (volatile), useful for ephemeral/ci hosts with tight disk constraints.
@@ -117,11 +124,10 @@ Keep logs in memory only (volatile), useful for ephemeral/ci hosts with tight di
   gather_facts: true
   roles:
     - role: ansible-system_journald # or lotusnoir.base.system_journald
-vars:
+  vars:
     journald_config:
       Storage: volatile
       RuntimeMaxUse: 50M
-
 ```
 
 One-off cleanup of accumulated persistent journal history (e.g. before decommissioning or after a disk space incident).
@@ -134,7 +140,7 @@ One-off cleanup of accumulated persistent journal history (e.g. before decommiss
   gather_facts: true
   roles:
     - role: ansible-system_journald # or lotusnoir.base.system_journald
-vars:
+  vars:
     journald_wipe_persistent: true
 ```
 

@@ -73,7 +73,7 @@ Internal variable: `conntrack_textfile_exporter_pkg` (vars/debian.yml, vars/redh
 
 ## Generated files layout
 
-```
+```text
 /usr/local/bin/conntrack_textfile_exporter.sh                 (always)
 /etc/systemd/system/conntrack_textfile_exporter.service       (always)
 {{ conntrack_textfile_exporter_log_file }}                    (created/appended by the running script, reset if conntrack_textfile_exporter_reset_values is true)

@@ -35,6 +35,16 @@ none
 
 See [variables](/defaults/main.yml) for the full list with raw defaults.
 
+### Source of the files
+
+| Variable | Default | Description |
+|----------|---------|--------------|
+| `atuin_client_release_url` | official URL | Folder of the release archive and of its `.sha256`. |
+| `atuin_client_bash_preexec_url` | official URL | bash-preexec.sh to download. |
+| `atuin_client_install_origin` | `internet` | `internet`: download, `local`: copy the file from the controller. |
+| `atuin_client_local_files` | see defaults | Archive on the controller, used when `atuin_client_install_origin` is `local`. Its checksum is not verified. |
+| `atuin_client_bash_preexec_local_files` | see defaults | bash-preexec.sh on the controller, used when `atuin_client_install_origin` is `local`. |
+
 ### Install
 
 | Variable | Default | Description |
@@ -110,7 +120,7 @@ Internal variables (`vars/main.yml`): `atuin_client_release_url` and `atuin_clie
 
 ## Generated files layout
 
-```
+```text
 {{ atuin_client_bin_dir }}/atuin
 {{ getent_passwd[user][4] }}/.config/atuin/config.toml   (per user in atuin_client_users)
 {{ getent_passwd[user][4] }}/.bash-preexec.sh             (per user, bash only)

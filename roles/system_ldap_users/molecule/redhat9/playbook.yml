@@ -3,8 +3,26 @@
   hosts: all
   become: true
   any_errors_fatal: true
+  gather_facts: false
+
+  pre_tasks:
+    - name: Get minimal facts
+      ansible.builtin.setup:
+        gather_subset:
+          - '!all'
+          - 'distribution'
 
   tasks:
     - name: Include role
       ansible.builtin.include_role:
         name: ansible-system_ldap_users
+      vars:
+        users_ldap_executor: "{{ inventory_hostname }}"
+        users_ldap_host: "ldap://127.0.0.1:3389"
+        users_ldap_binddn: "ou=users,dc=test,dc=fr"
+        users_ldap_user: "cn=admin,dc=test,dc=fr"
+        users_ldap_pwd: "molecule"
+        users_ldap_ssh_field: "sshPublicKey"
+        auth_users:
+          - name: ldaptest
+            groups: sudo

@@ -1,6 +1,7 @@
+---
 namespace: lotusnoir
 name: base
-version: 1.0.1
+version: 1.0.2
 
 readme: README.md
 
@@ -11,7 +12,7 @@ description: >
   Ansible collection containing the base roles used by the infrastructure.
 
 license:
-  - GPL-2.0-or-later
+  - Apache-2.0
 
 tags:
   - infrastructure
@@ -20,4 +21,24 @@ tags:
   - system
   - base
 
-repository: https://github.com/lotusnoir/ansible-collection-base 
+# Collections used by the roles
+dependencies:
+  ansible.posix: ">=1.5.0"
+  ansible.windows: ">=2.0.0"
+  community.general: ">=8.0.0"
+  community.windows: ">=2.0.0"
+
+repository: https://github.com/lotusnoir/ansible-collection-base
+
+# Development files, not needed to use the collection
+build_ignore:
+  - .gitignore
+  - .gitlab-ci.yml
+  - .pre-commit-config.yaml
+  - .role-commits
+  - .yamllint
+  - scripts
+  - build
+  - collection-sources.tar.gz
+  - roles/*/.*
+  - roles/*/molecule

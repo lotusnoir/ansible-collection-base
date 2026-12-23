@@ -18,6 +18,7 @@ Deploys Fluent Bit as a log forwarder/processor: installs the package from the o
 Adds the official Fluent Bit apt/dnf repository and installs the package when Fluent Bit is not present yet, then manages `fluent-bit.conf`, `parsers.conf`, `conf.d/*.conf`, a systemd override (nofile limit) and the service. A `build` install method exists but does not work.
 
 ## Requirements
+
 - community.general collection (pam_limits module) when fluentbit_update_pam_limits is true
 
 ## Supported platforms
@@ -34,6 +35,17 @@ Adds the official Fluent Bit apt/dnf repository and installs the package when Fl
 
 See [variables](/defaults/main.yml) for the full list with raw defaults.
 
+### Source of the files
+
+| Variable | Default | Description |
+|----------|---------|--------------|
+| `fluentbit_repository` | official URL | Debian family: repository of the packages. |
+| `fluentbit_repository_rpm_url` | official URL | RedHat family: repository of the packages. |
+| `fluentbit_repository_key` | official URL | Key of the repository. |
+| `fluentbit_dl_url` | official URL | Source archive (`fluentbit_install_method: build`). |
+| `fluentbit_install_origin` | `internet` | `internet`: download, `local`: copy the file from the controller. |
+| `fluentbit_local_files` | see defaults | Source archive on the controller, used when `fluentbit_install_origin` is `local`. Its checksum is not verified. |
+
 ### Install
 
 | Variable | Default | Description |
@@ -48,7 +60,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 |----------|---------|--------------|
 | `fluentbit_install_dir` | `/opt/fluent-bit` | Install directory of the build method. |
 | `fluentbit_bin_name` | `fluent-bit` | Binary file name of the build method. |
-| `fluentbit_version` | `4.0.4` | Version of the build method. **No effect with the repo method**, which installs the version served by the repository. |
+| `fluentbit_version` | `5.2.2` | Version of the build method. **No effect with the repo method**, which installs the version served by the repository. |
 
 ### Configuration
 
@@ -73,6 +85,8 @@ Internal variables (`vars/main.yml`): `fluentbit_repository`, `fluentbit_reposit
 
 ### Notes
 
+> The configuration is checked with `fluent-bit --dry-run` before the service is restarted: if it is invalid, the previous files are restored and the role fails.
+>
 > Fluent Bit is not upgraded by the role once installed: use apt/dnf. `fluentbit_install_force: true` only re-applies the repository configuration.
 >
 > On hosts installed by a previous version of the role, the apt key trusted for every repository (/etc/apt/trusted.gpg.d/fluentbit.asc) and the RPM repository without signature check are only fixed by a run with `fluentbit_install_force: true`.
@@ -86,7 +100,7 @@ Internal variables (`vars/main.yml`): `fluentbit_repository`, `fluentbit_reposit
 
 ## Generated files layout
 
-```
+```text
 {{ fluentbit_config_dir }}/fluent-bit.conf
 {{ fluentbit_config_dir }}/parsers.conf
 {{ fluentbit_config_dir }}/conf.d/<name>.conf   (one per fluentbit_extra_confd entry)

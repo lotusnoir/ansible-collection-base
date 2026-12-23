@@ -47,39 +47,87 @@
     group: adm
     mode: "2755"
 
-# Outputs can hold credentials: not world-readable, not shown by --diff
-- name: "Create config file"
-  ansible.builtin.template:
-    src: fluent-bit.conf.j2
-    dest: "{{ fluentbit_config_dir }}/fluent-bit.conf"
-    owner: root
-    group: root
-    mode: "0640"
-  diff: false
-  notify: Restart fluent-bit
+- name: "Deploy and check configuration"
+  block:
+    # Outputs can hold credentials: not world-readable, not shown by --diff
+    - name: "Create config file"
+      ansible.builtin.template:
+        src: fluent-bit.conf.j2
+        dest: "{{ fluentbit_config_dir }}/fluent-bit.conf"
+        owner: root
+        group: root
+        mode: "0640"
+        backup: true
+      diff: false
+      register: __fluentbit_conf
+      notify: Restart fluent-bit
 
-- name: "Create conf.d config"
-  ansible.builtin.template:
-    src: custom.conf.j2
-    dest: "{{ fluentbit_config_dir }}/conf.d/{{ item.name }}.conf"
-    owner: root
-    group: root
-    mode: "0640"
-  with_items: "{{ fluentbit_extra_confd }}"
-  when:
-    - fluentbit_extra_confd is defined
-    - fluentbit_extra_confd | length > 0
-  diff: false
-  notify: Restart fluent-bit
+    - name: "Create conf.d config"
+      ansible.builtin.template:
+        src: custom.conf.j2
+        dest: "{{ fluentbit_config_dir }}/conf.d/{{ item.name }}.conf"
+        owner: root
+        group: root
+        mode: "0640"
+        backup: true
+      with_items: "{{ fluentbit_extra_confd }}"
+      when:
+        - fluentbit_extra_confd is defined
+        - fluentbit_extra_confd | length > 0
+      diff: false
+      register: __fluentbit_conf_d
+      notify: Restart fluent-bit
 
-- name: "Create parser file"
-  ansible.builtin.template:
-    src: parsers.conf.j2
-    dest: "{{ fluentbit_config_dir }}/parsers.conf"
-    owner: root
-    group: root
-    mode: "0644"
-  notify: Restart fluent-bit
+    - name: "Create parser file"
+      ansible.builtin.template:
+        src: parsers.conf.j2
+        dest: "{{ fluentbit_config_dir }}/parsers.conf"
+        owner: root
+        group: root
+        mode: "0644"
+        backup: true
+      register: __fluentbit_parsers
+      notify: Restart fluent-bit
+
+    - name: "Check configuration"
+      ansible.builtin.command: "/opt/fluent-bit/bin/fluent-bit -c {{ fluentbit_config_dir }}/fluent-bit.conf --dry-run"
+      changed_when: false
+  rescue:
+    - name: "Restore the previous files"
+      ansible.builtin.copy:
+        src: "{{ item.backup_file }}"
+        dest: "{{ item.dest }}"
+        remote_src: true
+        mode: preserve
+      diff: false
+      loop: "{{ ([__fluentbit_conf | default({}), __fluentbit_parsers | default({})] + (__fluentbit_conf_d.results | default([]))) | selectattr('backup_file', 'defined') | list }}"
+      loop_control:
+        label: "{{ item.dest }}"
+
+    - name: "Remove the new files"
+      ansible.builtin.file:
+        path: "{{ item.dest }}"
+        state: absent
+      loop: "{{ ([__fluentbit_conf | default({}), __fluentbit_parsers | default({})] + (__fluentbit_conf_d.results | default([]))) | selectattr('dest', 'defined') | selectattr('changed') | rejectattr('backup_file', 'defined') | list }}"
+      loop_control:
+        label: "{{ item.dest }}"
+
+    - name: "Fail if the configuration was invalid"
+      ansible.builtin.fail:
+        msg: >-
+          Invalid fluent-bit configuration, the previous one was restored and the running service was not touched:
+          {{ ansible_failed_result.stdout | default('', true) }}
+          {{ ansible_failed_result.stderr | default('', true) or ansible_failed_result.msg | default('', true) }}
+  always:
+    # They may hold secrets
+    - name: "Remove the temporary backups"
+      ansible.builtin.file:
+        path: "{{ item.backup_file }}"
+        state: absent
+      loop: "{{ ([__fluentbit_conf | default({}), __fluentbit_parsers | default({})] + (__fluentbit_conf_d.results | default([]))) | selectattr('backup_file', 'defined') | list }}"
+      loop_control:
+        label: "{{ item.backup_file }}"
+      changed_when: false
 
 - name: "Start fluent-bit"
   ansible.builtin.systemd_service:

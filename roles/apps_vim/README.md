@@ -35,6 +35,15 @@ none
 
 See [variables](/defaults/main.yml) for the full list with raw defaults.
 
+### Source of the files
+
+| Variable | Default | Description |
+|----------|---------|--------------|
+| `vim_pathogen_plugins_base_url` | official URL | Git server of the plugins, or a mirror with the same paths. |
+| `vim_pathogen_url` | official URL | RedHat family: pathogen.vim. |
+| `vim_pathogen_install_origin` | `internet` | `internet`: download, `local`: copy the file from the controller. |
+| `vim_pathogen_plugins_local_files` | see defaults | Folder of the controller with one GitHub archive per plugin (`<name>.tar.gz`) and `pathogen.vim`, used when `vim_pathogen_install_origin` is `local`. |
+
 ### Install
 
 | Variable | Default | Description |
@@ -64,7 +73,7 @@ Internal variables (`vars/debian.yml`, `vars/redhat.yml`): packages, list of def
 
 ## Generated files layout
 
-```
+```text
 /etc/vim/vimrc.local
 /etc/vimrc                               (RedHat family, block loading vimrc.local)
 /etc/vim/pathogen.vim, /etc/vim/airline.vim             (vim_pathogen_install)

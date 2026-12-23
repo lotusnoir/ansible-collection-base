@@ -11,4 +11,8 @@ openssh_windows_shared_admin_key: false
 openssh_windows_skip_start: false
 openssh_windows_temp_path: C:\Windows\TEMP
 openssh_windows_version: latest
+# Releases page, or a mirror with the same paths
+openssh_windows_releases_url: "https://github.com/PowerShell/Win32-OpenSSH/releases"
+# Local zip instead of a download, on the controller (or on the Windows host with openssh_windows_zip_remote_src: true)
+# openssh_windows_zip_file: "~/Downloads/shared-files/OpenSSH-Win64.zip"
 openssh_windows_zip_remote_src: false

@@ -2,6 +2,7 @@
 - name: Prepare
   hosts: all
   gather_facts: true
+  gather_subset: ['!all']
 
   pre_tasks:
     - name: Update apt cache.
@@ -14,13 +15,6 @@
       delay: 10
       when: ansible_facts.os_family == 'Debian'
 
-    - name: Start dbus for oraclelinux9
-      ansible.builtin.systemd:
-        name: dbus
-        state: started
-        enabled: true
-      when: ansible_facts.os_family == 'RedHat' and (ansible_facts.distribution_major_version | int) >= 9
-
     - name: Ensure chrony override directory exists
       ansible.builtin.file:
         path: "/etc/systemd/system/{{ chrony_service_name }}.service.d"
@@ -28,8 +22,7 @@
         mode: "0755"
       when: >-
         (ansible_facts.distribution == 'Ubuntu' and ansible_facts.distribution_major_version == '26') or
-        (ansible_facts.distribution == 'OracleLinux' and ansible_facts.distribution_major_version == '10') or
-        (ansible_facts.distribution == 'Rocky' and ansible_facts.distribution_major_version == '10')
+        (ansible_facts.os_family == 'RedHat' and ansible_facts.distribution_major_version == '10')
       vars:
         chrony_service_name: "{{ 'chrony' if ansible_facts.distribution == 'Ubuntu' else 'chronyd' }}"
 
@@ -47,7 +40,6 @@
           UnsetEnvironment=NOTIFY_SOCKET
       when: >-
         (ansible_facts.distribution == 'Ubuntu' and ansible_facts.distribution_major_version == '26') or
-        (ansible_facts.distribution == 'OracleLinux' and ansible_facts.distribution_major_version == '10') or
-        (ansible_facts.distribution == 'Rocky' and ansible_facts.distribution_major_version == '10')
+        (ansible_facts.os_family == 'RedHat' and ansible_facts.distribution_major_version == '10')
       vars:
         chrony_service_name: "{{ 'chrony' if ansible_facts.distribution == 'Ubuntu' else 'chronyd' }}"

@@ -20,7 +20,7 @@
   check_mode: false
   when: __fluentbit_win_stat.stat.exists
 
-# The first line of the output is "Fluent Bit v2.1.10"
+# The first line of the output is "Fluent Bit v5.2.2"
 - name: "Download and install"
   when: (__fluentbit_win_current.stdout_lines | default([''], true) | first | trim) != 'Fluent Bit v' ~ fluentbit_win_version
   block:
@@ -44,6 +44,15 @@
       delay: 5
       changed_when: false
       check_mode: false
+      when: fluentbit_win_install_origin == 'internet'
+
+    - name: "Copy the installer from the controller"
+      ansible.windows.win_copy:
+        src: "{{ fluentbit_win_local_files }}"
+        dest: "{{ __fluentbit_win_tmp.path }}\\install-fluent-bit.exe"
+      changed_when: false
+      check_mode: false
+      when: fluentbit_win_install_origin == 'local'
 
     # The installer cannot replace the .exe of a running service, it is started again below
     - name: "Stop the service before the installation"

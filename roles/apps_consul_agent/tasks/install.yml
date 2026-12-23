@@ -26,29 +26,77 @@
     - "{{ consul_agent_data_dir }}"
     - "{{ consul_agent_config_dir }}"
 
-# The configuration can hold secrets (gossip key, ACL tokens): not world-readable, not shown by --diff
-- name: "Configuring consul"
-  ansible.builtin.template:
-    src: consul.hcl.j2
-    dest: "{{ consul_agent_config_dir }}/consul.hcl"
-    owner: "{{ consul_agent_user }}"
-    group: "{{ consul_agent_group }}"
-    mode: "0640"
-  diff: false
-  notify: Restart consul-agent
-  when: consul_agent_config is defined and consul_agent_config | length > 0
+- name: "Deploy and check configuration"
+  block:
+    # The configuration can hold secrets (gossip key, ACL tokens): not world-readable, not shown by --diff
+    - name: "Configuring consul"
+      ansible.builtin.template:
+        src: consul.hcl.j2
+        dest: "{{ consul_agent_config_dir }}/consul.hcl"
+        owner: "{{ consul_agent_user }}"
+        group: "{{ consul_agent_group }}"
+        mode: "0640"
+        backup: true
+      diff: false
+      register: __consul_agent_conf
+      notify: Restart consul-agent
+      when: consul_agent_config is defined and consul_agent_config | length > 0
 
-- name: "Create consul.d files"
-  ansible.builtin.template:
-    src: consul_config_d.json.j2
-    dest: "{{ consul_agent_config_dir }}/{{ item }}.json"
-    owner: "{{ consul_agent_user }}"
-    group: "{{ consul_agent_group }}"
-    mode: "0640"
-  diff: false
-  loop: "{{ consul_agent_config_d | default({}, true) | list }}"
-  notify: Restart consul-agent
-  when: consul_agent_config_d is defined and consul_agent_config_d | length > 0
+    - name: "Create consul.d files"
+      ansible.builtin.template:
+        src: consul_config_d.json.j2
+        dest: "{{ consul_agent_config_dir }}/{{ item }}.json"
+        owner: "{{ consul_agent_user }}"
+        group: "{{ consul_agent_group }}"
+        mode: "0640"
+        backup: true
+      diff: false
+      register: __consul_agent_conf_d
+      loop: "{{ consul_agent_config_d | default({}, true) | list }}"
+      notify: Restart consul-agent
+      when: consul_agent_config_d is defined and consul_agent_config_d | length > 0
+
+    - name: "Check configuration"
+      ansible.builtin.command: "{{ consul_agent_install_dir }}/{{ consul_agent_symlink_name | default(consul_agent_bin_name, true) }} validate {{ consul_agent_config_dir }}"
+      changed_when: false
+      # Settings given as arguments of the service (bind, data_dir...) are unknown to "consul validate", which then fails
+      when: consul_agent_systemd_args | default('', true) | trim | length == 0
+  rescue:
+    - name: "Restore the previous files"
+      ansible.builtin.copy:
+        src: "{{ item.backup_file }}"
+        dest: "{{ item.dest }}"
+        remote_src: true
+        mode: preserve
+      diff: false
+      loop: "{{ ([__consul_agent_conf | default({})] + (__consul_agent_conf_d.results | default([]))) | selectattr('backup_file', 'defined') | list }}"
+      loop_control:
+        label: "{{ item.dest }}"
+
+    - name: "Remove the new files"
+      ansible.builtin.file:
+        path: "{{ item.dest }}"
+        state: absent
+      loop: "{{ ([__consul_agent_conf | default({})] + (__consul_agent_conf_d.results | default([]))) | selectattr('dest', 'defined') | selectattr('changed') | rejectattr('backup_file', 'defined') | list }}"
+      loop_control:
+        label: "{{ item.dest }}"
+
+    - name: "Fail if the configuration was invalid"
+      ansible.builtin.fail:
+        msg: >-
+          Invalid consul configuration, the previous one was restored and the running service was not touched:
+          {{ ansible_failed_result.stdout | default('', true) }}
+          {{ ansible_failed_result.stderr | default('', true) or ansible_failed_result.msg | default('', true) }}
+  always:
+    # They may hold secrets
+    - name: "Remove the temporary backups"
+      ansible.builtin.file:
+        path: "{{ item.backup_file }}"
+        state: absent
+      loop: "{{ ([__consul_agent_conf | default({})] + (__consul_agent_conf_d.results | default([]))) | selectattr('backup_file', 'defined') | list }}"
+      loop_control:
+        label: "{{ item.backup_file }}"
+      changed_when: false
 
 - name: "Configuring systemd"
   ansible.builtin.template:

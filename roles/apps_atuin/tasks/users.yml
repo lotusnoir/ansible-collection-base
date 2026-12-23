@@ -45,7 +45,7 @@
 
     - name: Download bash-preexec.sh
       ansible.builtin.get_url:
-        url: "https://raw.githubusercontent.com/rcaloras/bash-preexec/{{ atuin_client_bash_preexec_version }}/bash-preexec.sh"
+        url: "{{ atuin_client_bash_preexec_url }}"
         checksum: "{{ atuin_client_bash_preexec_checksum }}"
         dest: "{{ __atuin_home }}/.bash-preexec.sh"
         owner: "{{ __atuin_user }}"
@@ -55,7 +55,21 @@
       until: __atuin_preexec is succeeded
       retries: 3
       delay: 5
-      when: __atuin_shell == 'bash'
+      when:
+        - __atuin_shell == 'bash'
+        - atuin_client_install_origin == 'internet'
+
+    - name: Copy bash-preexec.sh from the controller
+      ansible.builtin.copy:
+        src: "{{ atuin_client_bash_preexec_local_files }}"
+        dest: "{{ __atuin_home }}/.bash-preexec.sh"
+        owner: "{{ __atuin_user }}"
+        group: "{{ __atuin_gid }}"
+        mode: "0644"
+      register: __atuin_preexec_local
+      when:
+        - __atuin_shell == 'bash'
+        - atuin_client_install_origin == 'local'
 
     - name: Add bash-preexec.sh to .bashrc
       ansible.builtin.lineinfile:
@@ -64,7 +78,7 @@
         insertafter: EOF
       when:
         - __atuin_shell == 'bash'
-        - not (ansible_check_mode and __atuin_preexec is changed)
+        - not (ansible_check_mode and (__atuin_preexec is changed or __atuin_preexec_local is changed))
 
     - name: Add atuin init to shell rc file
       ansible.builtin.lineinfile:
@@ -73,7 +87,7 @@
         insertafter: EOF
       when:
         - __atuin_shell in ['bash', 'zsh']
-        - not (ansible_check_mode and __atuin_preexec is changed)
+        - not (ansible_check_mode and (__atuin_preexec is changed or __atuin_preexec_local is changed))
 
     - name: Check if fish config exists
       ansible.builtin.stat:

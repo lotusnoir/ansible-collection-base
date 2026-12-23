@@ -34,7 +34,9 @@
       retries: 3
       delay: 5
       check_mode: false
-      when: __firefox_url_version | length > 0
+      when:
+        - firefox_install_origin == 'internet'
+        - __firefox_url_version | length > 0
 
     # Without checksum list (custom url), the file is not checked
     - name: "Download Firefox"
@@ -49,6 +51,15 @@
       delay: 5
       changed_when: false
       check_mode: false
+      when: firefox_install_origin == 'internet'
+
+    - name: "Copy the package from the controller"
+      ansible.windows.win_copy:
+        src: "{{ firefox_local_files }}"
+        dest: "{{ __firefox_tmp.path }}\\firefox.msi"
+      changed_when: false
+      check_mode: false
+      when: firefox_install_origin == 'local'
 
     - name: "Install Firefox"
       ansible.windows.win_package:

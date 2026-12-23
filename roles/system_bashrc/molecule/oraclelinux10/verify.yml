@@ -1,0 +1,21 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  gather_subset: ['!all', network]
+  any_errors_fatal: true
+  tasks:
+    - name: Check the bashrc files are valid
+      ansible.builtin.command: 'bash -n {{ item }}'
+      changed_when: false
+      loop: [/etc/skel/.bashrc, /root/.bashrc, /home/bashrctestuser/.bashrc]
+
+    - name: Check the owner of the bashrc of the user
+      ansible.builtin.command: 'stat -c %U /home/bashrctestuser/.bashrc'
+      register: __check
+      changed_when: false
+      failed_when: __check.stdout != 'bashrctestuser'
+
+    - name: Check nothing is created for a missing user
+      ansible.builtin.command: 'test ! -e /home/testmissing'
+      changed_when: false

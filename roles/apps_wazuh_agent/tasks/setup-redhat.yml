@@ -13,7 +13,7 @@
 - name: "Redhat | Import a key from a url"
   ansible.builtin.rpm_key:
     state: present
-    key: https://packages.wazuh.com/key/GPG-KEY-WAZUH
+    key: "{{ wazuh_repository_key_url }}"
 
 - name: "Redhat | Copy repo informations"
   ansible.builtin.copy:
@@ -21,10 +21,10 @@
     content: |
       [wazuh_repo]
       gpgcheck=1
-      gpgkey=https://packages.wazuh.com/key/GPG-KEY-WAZUH
+      gpgkey={{ wazuh_repository_key_url }}
       enabled=1
       name=Wazuh repository
-      baseurl=https://packages.wazuh.com/{{ wazuh_version }}/yum/
+      baseurl={{ wazuh_repository_url }}/{{ wazuh_version }}/yum/
       protect=1
     mode: "0644"
 

@@ -9,13 +9,13 @@
 
     - name: "REDHAT | Import EPEL GPG key."
       ansible.builtin.rpm_key:
-        key: "https://dl.fedoraproject.org/pub/epel/RPM-GPG-KEY-EPEL-{{ ansible_facts.distribution_major_version }}"
+        key: "{{ ufw_epel_key_url }}"
         state: present
       when: not epel_repo.stat.exists
 
     - name: "REDHAT | Installing epel-release"
       ansible.builtin.dnf:
-        name: "https://dl.fedoraproject.org/pub/epel/epel-release-latest-{{ ansible_facts.distribution_major_version }}.noarch.rpm"
+        name: "{{ ufw_epel_release_url }}"
         state: present
       register: __pkg_result
       retries: 12

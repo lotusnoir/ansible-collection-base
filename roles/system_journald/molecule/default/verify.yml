@@ -1,0 +1,17 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  gather_subset: ['!all', network]
+  any_errors_fatal: true
+  tasks:
+    - name: Check the configuration
+      ansible.builtin.command:
+        argv: [grep, -qE, '^ForwardToSyslog=yes', /etc/systemd/journald.conf]
+      changed_when: false
+
+    - name: Check journald is running
+      ansible.builtin.systemd_service:
+        name: systemd-journald
+      register: __check
+      failed_when: __check.status.ActiveState != 'active'

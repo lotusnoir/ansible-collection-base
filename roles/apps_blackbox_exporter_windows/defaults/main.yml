@@ -1,5 +1,5 @@
 ---
-blackbox_exporter_version: "0.27.0"
+blackbox_exporter_version: "0.30.0"
 
 blackbox_exporter_install_dir: "C:\\blackbox_exporter"
 
@@ -8,6 +8,9 @@ blackbox_exporter_download_url: >-
   https://github.com/prometheus/blackbox_exporter/releases/download/v{{ blackbox_exporter_version }}/{{ blackbox_exporter_file }}
 # SHA256 list used to check the archive, empty to skip the check (mirror without this file)
 blackbox_exporter_checksum_url: "{{ blackbox_exporter_download_url | dirname }}/sha256sums.txt"
+blackbox_exporter_install_origin: internet  # or local
+# if blackbox_exporter_install_origin: local, file on the controller
+blackbox_exporter_local_files: "~/Downloads/shared-files/{{ role_path | basename }}/{{ blackbox_exporter_file }}"
 
 blackbox_exporter_listen_address: "0.0.0.0:9103"
 

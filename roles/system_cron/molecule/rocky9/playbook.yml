@@ -16,3 +16,15 @@
     - name: Include role
       ansible.builtin.include_role:
         name: ansible-system_cron
+      vars:
+        cron_jobs:
+          - name: molecule-system
+            job: /bin/true
+            user: root
+            cron_file: molecule
+            hour: '3'
+            minute: '30'
+          - name: molecule-user
+            job: /bin/true
+            user: root
+            special_time: reboot

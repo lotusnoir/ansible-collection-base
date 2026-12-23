@@ -1,8 +1,9 @@
 {{ ansible_managed | comment }}
 
 {% for ip in interfaces_alias_ips %}
-auto {{ ip.interface | default(ansible_default_ipv4.interface) }}:{{ loop.index }}
-iface {{ ip.interface | default(ansible_default_ipv4.interface) }}:{{ loop.index }} inet static
+{% set iface = ip.interface | default((ansible_facts.default_ipv4 | default({})).interface | default(omit), true) %}
+auto {{ iface }}:{{ loop.index }}
+iface {{ iface }}:{{ loop.index }} inet static
         address {{ ip.address }}
-        netmask {{ ip.netmask | default(ansible_default_ipv4.netmask) }}
+	netmask {{ ip.netmask | default((ansible_facts.default_ipv4 | default({})).netmask | default(omit), true) }}
 {% endfor %}

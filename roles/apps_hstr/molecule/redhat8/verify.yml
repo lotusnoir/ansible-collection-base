@@ -1,0 +1,46 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  gather_subset: ['!all', network]
+  any_errors_fatal: true
+  tasks:
+    - name: "Verify tasks"
+      block:
+        - name: Collect packages as facts
+          ansible.builtin.package_facts:
+
+        - name: Check package installed
+          ansible.builtin.assert:
+            that:
+              - "'hstr' in ansible_facts.packages"
+
+    - name: Stat .bashrc files
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop: [/srv/listed/.bashrc, /home/found/.bashrc]
+      register: __hstr_files
+
+    - name: Check owner and mode
+      ansible.builtin.assert:
+        that:
+          - __hstr_files.results[0].stat.pw_name == 'listed'
+          - __hstr_files.results[0].stat.mode == '0644'
+          - __hstr_files.results[1].stat.pw_name == 'found'
+          - __hstr_files.results[1].stat.mode == '0600'
+
+    - name: Create a user from skel
+      ansible.builtin.user:
+        name: future
+        shell: /bin/bash
+
+    # "bind" needs an interactive shell; any error of .bashrc would be on stderr
+    - name: Load the configuration in an interactive bash
+      ansible.builtin.command: runuser -l {{ item }} -c "script -qec 'bash -ic \"alias hh; bind -X; bind -s\"' /dev/null"
+      loop: [root, listed, found, future]
+      register: __hstr_shell
+      changed_when: false
+      failed_when: >-
+        'hstr' not in __hstr_shell.stdout
+        or '\C-r' not in __hstr_shell.stdout
+        or 'not found' in __hstr_shell.stdout

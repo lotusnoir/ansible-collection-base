@@ -2,6 +2,8 @@
 - name: Prepare
   hosts: all
   gather_facts: true
+  gather_subset: ['!all']
+
   pre_tasks:
     - name: Update apt cache.
       ansible.builtin.apt:
@@ -13,9 +15,15 @@
       delay: 10
       when: ansible_facts.os_family == 'Debian'
 
-    - name: Start dbus for oraclelinux9
-      ansible.builtin.systemd:
-        name: dbus
-        state: started
-        enabled: true
-      when: ansible_facts.os_family == 'RedHat' and (ansible_facts.distribution_major_version | int) >= 9
+    - name: Install NetworkManager
+      ansible.builtin.package:
+        name: NetworkManager
+        state: present
+      when: ansible_facts.os_family == 'RedHat'
+
+    - name: Let NetworkManager manage eth0
+      ansible.builtin.shell: |
+        mkdir -p /run/udev/data
+        echo "I:1" > /run/udev/data/n$(cat /sys/class/net/eth0/ifindex)
+      changed_when: false
+      when: ansible_facts.os_family == 'RedHat'

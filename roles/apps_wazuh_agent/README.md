@@ -35,6 +35,13 @@ none
 
 See [variables](/defaults/main.yml) for the full list with raw defaults.
 
+### Source of the files
+
+| Variable | Default | Description |
+|----------|---------|--------------|
+| `wazuh_repository_url` | official URL | Repository of the packages. |
+| `wazuh_repository_key_url` | official URL | Key of the repository. |
+
 ### Deploy / enrollment
 
 | Variable | Default | Description |
@@ -76,7 +83,7 @@ Internal variable (`vars/main.yml`): `__wazuh_agent_environment`, the deployment
 
 ## Generated files layout
 
-```
+```text
 /etc/apt/keyrings/wazuh.asc                                           (Debian family, official repository)
 /etc/apt/sources.list.d/wazuh.list or /etc/yum.repos.d/wazuh.repo
 /var/ossec                                                            (by the package)

@@ -1,0 +1,11 @@
+---
+cloudbase_init_version: "1.1.9"
+cloudbase_init_url: "https://github.com/cloudbase/cloudbase-init/releases/download/{{ cloudbase_init_version }}/CloudbaseInitSetup_{{ cloudbase_init_version | replace('.', '_') }}_x64.msi"
+# SHA256 of the package, known for 1.1.9 only: set it with another version, or empty to skip the check
+cloudbase_init_checksum: "{{ 'ffbf80515a7311ed00800276a6af7aab23b41d7acf13e79ce3d2d56844f638f7' if cloudbase_init_version == '1.1.9' else '' }}"
+cloudbase_init_install_origin: internet  # or local
+# if cloudbase_init_install_origin: local, file on the controller
+cloudbase_init_local_files: "~/Downloads/shared-files/{{ role_path | basename }}/{{ cloudbase_init_url | basename }}"
+
+# Serial port receiving the logs
+cloudbase_init_logging_serial_port: "COM1"

@@ -20,13 +20,14 @@
   notify: Restart elastic-agent
   when: elastic_agent_config is defined and elastic_agent_config | length > 0
 
+# Elastic Agent 9.6 sets this mode at each start
 - name: "Create inputs.d directory"
   ansible.builtin.file:
     path: "{{ elastic_agent_config_path }}/inputs.d"
     state: directory
     owner: "{{ elastic_agent_user }}"
     group: "{{ elastic_agent_group }}"
-    mode: "0755"
+    mode: "0750"
 
 # Elastic Agent only loads inputs.d/*.yml
 - name: "Create inputs.d files"

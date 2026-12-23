@@ -1,0 +1,21 @@
+---
+- name: Prepare
+  hosts: all
+  gather_facts: true
+  gather_subset: ['!all']
+
+  pre_tasks:
+    - name: Update apt cache.
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 600
+      register: apt_update
+      until: apt_update is succeeded
+      retries: 3
+      delay: 10
+      when: ansible_facts.os_family == 'Debian'
+
+    - name: Create a user with a password
+      ansible.builtin.user:
+        name: pamtestuser
+        password: "{{ 'Molecule-1234' | password_hash('sha512', 'moleculesalt') }}"

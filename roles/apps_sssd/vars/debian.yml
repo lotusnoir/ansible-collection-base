@@ -1,5 +1,7 @@
 ---
-sssd_pkg:
+sssd_pkg: "{{ _sssd_pkg_base + (['libsss-sudo'] if _sssd_sudo | bool else []) }}"
+
+_sssd_pkg_base:
   - sssd
   - sssd-ldap
   - sssd-tools
@@ -7,7 +9,7 @@ sssd_pkg:
   - ldb-tools
   - libpam-sss
   - libnss-sss
-  - libsss-sudo
-  - libpam-umask
 
-sssd_nsswitch_path: /etc/nsswitch.conf
+# On Debian 13 sudo depends on sssd once this package is installed (see tasks/sudo-debian-13.yml):
+# only when the sudo service is requested in sssd.conf
+_sssd_sudo: "{{ ansible_facts.distribution_release != 'trixie' or 'sudo' in sssd_conf_sssd | default('', true) }}"

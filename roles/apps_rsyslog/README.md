@@ -21,7 +21,6 @@ checked with `rsyslogd -N1`, and automatically rolled back to
 the last known-good configuration if validation fails, before any
 restart.
 
-
 ## Requirements
 
 none
@@ -71,7 +70,6 @@ the configuration back automatically to the last successful backup —
 the play then fails loudly rather than leaving a broken or
 half-applied config in place.
 
-
 ### Notes
 
 > `$DirCreateMode`/`$FileCreateMode` only accept the legacy 3-digit octal format (e.g. `0755`); a 4-digit value with the setgid bit (e.g. `2755`) causes a config syntax error.
@@ -87,7 +85,7 @@ half-applied config in place.
 
 ## Generated files layout
 
-```
+```text
 /etc/rsyslog.conf
 /etc/rsyslog.conf.<pid>.<timestamp>~   # automatic backup kept from the last successful change
 /etc/rsyslog.d/<name>.conf             # one per rsyslog_d_custom entry

@@ -42,6 +42,15 @@
       retries: 3
       delay: 5
       changed_when: false
+      when: snoopy_install_origin == 'internet'
+
+    - name: "Copy source from the controller"
+      ansible.builtin.copy:
+        src: "{{ snoopy_local_files }}"
+        dest: "{{ __snoopy_tmp.path }}/snoopy.tar.gz"
+        mode: '0600'
+      changed_when: false
+      when: snoopy_install_origin == 'local'
 
     - name: "Unarchive source"
       ansible.builtin.unarchive:

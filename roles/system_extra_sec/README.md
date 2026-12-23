@@ -21,6 +21,16 @@ Supports Ubuntu (focal, jammy, noble, resolute), Debian (buster, bullseye, bookw
 
 none
 
+## Supported platforms
+
+| OS | Versions |
+|----|----------|
+| Ubuntu | jammy, noble, resolute |
+| Debian | bullseye, bookworm, trixie |
+| Rocky | 8, 9, 10 |
+| OracleLinux | 8, 9, 10 |
+| RedHat | 8, 9, 10 |
+
 ## Role variables
 
 See [variables](/defaults/main.yml) for the full list with raw defaults.
@@ -29,21 +39,22 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 | Variable | Default | Description |
 |----------|---------|--------------|
-| `extra_sec_pwquality_update` | `false` | Enforce strong password complexity rules in /etc/security/pwquality.conf (dcredit/lcredit/ocredit/ucredit=-1, minlen=16, minclass=4). Fixed thresholds, not currently configurable individually. |
+| `extra_sec_pwquality_update` | `false` | Enforce strong password complexity rules in /etc/security/pwquality.conf, using `extra_sec_pwquality_settings`. |
+| `extra_sec_pwquality_settings` | `{dcredit: -1, lcredit: -1, ocredit: -1, ucredit: -1, minlen: 16, minclass: 4}` | Settings written to pwquality.conf when `extra_sec_pwquality_update` is true. |
 
 ### Password hashing algorithm
 
 | Variable | Default | Description |
 |----------|---------|--------------|
-| `extra_sec_encrypt_method_update` | `false` | Set ENCRYPT_METHOD to YESCRYPT in /etc/login.defs. Applied only on Debian family or RedHat family >= 9 (YESCRYPT requires a recent libxcrypt, not available on RHEL/Rocky/OracleLinux 8). |
 | `extra_sec_pam_rounds_update` | `false` | Set an explicit rounds= value on the pam_unix.so password line — /etc/pam.d/common-password on Debian family, /etc/pam.d/system-auth and /etc/pam.d/password-auth on RedHat family. |
 | `extra_sec_pam_rounds` | `11` | Number of hashing rounds applied by extra_sec_pam_rounds_update. |
+| `extra_sec_login_defs_settings` | `[]` | List of `{name, value}` entries written to /etc/login.defs, e.g. `ENCRYPT_METHOD: YESCRYPT` (not available on EL8). |
 
 ### Login banner
 
 | Variable | Default | Description |
 |----------|---------|--------------|
-| `extra_sec_issue_update` | `true` | Replace the content of /etc/issue and /etc/issue.net with extra_sec_issue_content. |
+| `extra_sec_issue_update` | `false` | Replace the content of /etc/issue and /etc/issue.net with extra_sec_issue_content. |
 | `extra_sec_issue_content` | `"Authorized uses only. All activity may be monitored and reported.\n"` | Content written to /etc/issue and /etc/issue.net. |
 
 ### Cron / at access restriction
@@ -81,13 +92,24 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 | `extra_sec_disable_extra_ttys` | `false` | Disable, mask and stop the getty@tty<N>.service units listed in extra_sec_disable_extra_ttys_list, leaving only tty1 active. |
 | `extra_sec_disable_extra_ttys_list` | `[2, 3, 4, 5, 6]` | List of TTY numbers to disable when extra_sec_disable_extra_ttys is true. |
 
+### Other hardening
+
+| Variable | Default | Description |
+|----------|---------|--------------|
+| `extra_sec_change_root_mail_alias` | `false` | Set the mail alias of root to `extra_sec_postfix_root_mail_alias`. |
+| `extra_sec_postfix_root_mail_alias` | `/dev/null` | Destination of root mail. |
+| `extra_sec_delete_lib_sysctld_content` | `false` | Delete **every** file in /lib/sysctl.d. |
+| `extra_sec_systemmap_perm` | `false` | Remove execute permissions, and group/other access, from `/boot/System.map*`. |
+| `extra_sec_dnf_localpkg_gpgcheck` | `false` | RedHat family. Enable `localpkg_gpgcheck` in the dnf configuration. |
+| `extra_sec_rhel_logind` | `[]` | systemd-logind settings, e.g. `StopIdleSessionSec=600`. |
+
 No internal-only variables — vars/main.yml does not exist in this role.
 
 ### Notes
 
-> Every hardening action is independently gated by its own boolean, all defaulting to false except extra_sec_issue_update (banner) — enable only what's relevant for your compliance target instead of the whole role at once.
+> Every hardening action is independently gated by its own boolean, all defaulting to false (login banner included) — enable only what's relevant for your compliance target instead of the whole role at once.
 >
-> extra_sec_encrypt_method_update and extra_sec_pam_rounds_update were previously applied unconditionally on every run (no guard variable) and only partially multi-OS (rounds were only ever applied on Debian's common-password, never on RedHat's system-auth/password-auth) — both are now opt-in and correctly split per OS family.
+> extra_sec_login_defs_settings (e.g. ENCRYPT_METHOD) and extra_sec_pam_rounds_update are both opt-in.
 >
 > extra_sec_home_perms_update resolves users via getent (local passwd or LDAP/NSS) — safe for LDAP-backed accounts, but recurses into every matching home directory on every run: this can be costly on hosts with many interactive accounts, and will reset permissions on files/subdirectories (e.g. a custom .ssh mode) that intentionally differ from the hardened default — review before enabling on hosts with non-standard home layouts.
 >
@@ -102,9 +124,9 @@ No internal-only variables — vars/main.yml does not exist in this role.
 
 ## Generated files layout
 
-```
+```text
 /etc/security/pwquality.conf           (if extra_sec_pwquality_update)
-/etc/login.defs                        (ENCRYPT_METHOD line, if extra_sec_encrypt_method_update)
+/etc/login.defs                        (entries of extra_sec_login_defs_settings)
 /etc/pam.d/common-password              (Debian, if extra_sec_pam_rounds_update)
 /etc/pam.d/system-auth, password-auth   (RedHat family, if extra_sec_pam_rounds_update)
 /etc/issue, /etc/issue.net              (if extra_sec_issue_update)
@@ -119,8 +141,7 @@ No internal-only variables — vars/main.yml does not exist in this role.
 
 | Tag | Scope |
 |-----|-------|
-| `setup` | Distribution support check, success run flag creation. |
-| `extra_sec` | Entire install.yml. |
+| `always` | Distribution support check, success run flag creation. |
 | `pwquality` | pwquality.conf complexity rules. |
 | `password_policy` | ENCRYPT_METHOD and pam_unix.so rounds. |
 | `issue` | Login banner (/etc/issue, /etc/issue.net). |
@@ -131,9 +152,16 @@ No internal-only variables — vars/main.yml does not exist in this role.
 | `umask` | /etc/init.d/rc default umask. |
 | `tty` | Extra TTY consoles disabling. |
 
+## Handlers
+
+| Handler | Description |
+|---------|--------------|
+| `Update postfix aliases` | Runs `newaliases` after the root alias changes. |
+| `restart systemd-logind` | Restarts systemd-logind after its configuration changes. |
+
 ## Examples
 
-Default behavior: only the login banner is deployed, nothing else changes.
+Deploy only the login banner (nothing is changed with the default values).
 
 ```yaml
 ---
@@ -143,8 +171,8 @@ Default behavior: only the login banner is deployed, nothing else changes.
   gather_facts: true
   roles:
     - role: ansible-system_extra_sec # or lotusnoir.base.system_extra_sec
-vars: {}
-
+  vars:
+    extra_sec_issue_update: true
 ```
 
 Enable the full set of hardening actions for a compliance-focused fleet.
@@ -157,9 +185,11 @@ Enable the full set of hardening actions for a compliance-focused fleet.
   gather_facts: true
   roles:
     - role: ansible-system_extra_sec # or lotusnoir.base.system_extra_sec
-vars:
+  vars:
     extra_sec_pwquality_update: true
-    extra_sec_encrypt_method_update: true
+    extra_sec_login_defs_settings:
+      - name: ENCRYPT_METHOD
+        value: YESCRYPT
     extra_sec_pam_rounds_update: true
     extra_sec_crontab_allow: true
     extra_sec_at_allow: true
@@ -167,7 +197,6 @@ vars:
     extra_sec_logs_perms: true
     extra_sec_umask_rc: true
     extra_sec_disable_extra_ttys: true
-
 ```
 
 Harden only password complexity and hashing, leave everything else untouched.
@@ -180,12 +209,13 @@ Harden only password complexity and hashing, leave everything else untouched.
   gather_facts: true
   roles:
     - role: ansible-system_extra_sec # or lotusnoir.base.system_extra_sec
-vars:
+  vars:
     extra_sec_pwquality_update: true
-    extra_sec_encrypt_method_update: true
+    extra_sec_login_defs_settings:
+      - name: ENCRYPT_METHOD
+        value: YESCRYPT
     extra_sec_pam_rounds_update: true
     extra_sec_pam_rounds: 12
-
 ```
 
 Deploy a custom legal banner instead of the role's default.
@@ -198,11 +228,10 @@ Deploy a custom legal banner instead of the role's default.
   gather_facts: true
   roles:
     - role: ansible-system_extra_sec # or lotusnoir.base.system_extra_sec
-vars:
+  vars:
     extra_sec_issue_content: |
       WARNING: This system is for authorized personnel only.
       All connections are logged and monitored.
-
 ```
 
 Restrict cron and at usage to a short list of admin accounts instead of root only.
@@ -215,7 +244,7 @@ Restrict cron and at usage to a short list of admin accounts instead of root onl
   gather_facts: true
   roles:
     - role: ansible-system_extra_sec # or lotusnoir.base.system_extra_sec
-vars:
+  vars:
     extra_sec_crontab_allow: true
     extra_sec_crontab_allow_content: |
       root

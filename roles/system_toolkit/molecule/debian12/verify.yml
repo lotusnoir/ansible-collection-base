@@ -1,0 +1,17 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  gather_subset: ['!all', network]
+  any_errors_fatal: true
+  tasks:
+    - name: Check the command was run
+      ansible.builtin.command:
+        argv: [grep, -qE, '^ok$', /opt/molecule/result]
+      changed_when: false
+
+    - name: Check the folder
+      ansible.builtin.command: 'stat -c %a /opt/molecule'
+      register: __check
+      changed_when: false
+      failed_when: __check.stdout != '750'

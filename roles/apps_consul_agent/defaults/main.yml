@@ -26,6 +26,10 @@ consul_agent_temp_dir: "/tmp"
 # if consul_agent_install_origin: local
 consul_agent_local_files: "~/Downloads/shared-files/{{ role_path | basename }}/{{ consul_agent_pkg_name }}"
 
+### Repo install (or the URLs of a mirror)
+consul_agent_repo_deb_url: "https://apt.releases.hashicorp.com"
+consul_agent_repo_rpm_url: "https://rpm.releases.hashicorp.com"
+
 # where is installed binary
 # if you decide to use consul_agent_bin_name: with version you can create a symlink to have multiple version installed. empty or same as bin_name = no symlink
 consul_agent_symlink_name: "{{ consul_agent_bin_name }}"

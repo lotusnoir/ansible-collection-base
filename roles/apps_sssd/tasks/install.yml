@@ -3,6 +3,12 @@
   ansible.builtin.include_tasks: "purge.yml"
   when: sssd_purge_before_install | bool
 
+- name: "Keep sudo usable during the installation"
+  ansible.builtin.include_tasks: sudo-debian-13.yml
+  when:
+    - ansible_facts.distribution_release == "trixie"
+    - _sssd_sudo | bool
+
 - name: "Install requirements"
   ansible.builtin.package:
     name: "{{ sssd_pkg }}"
@@ -13,16 +19,12 @@
   until: __pkg_result is success
 
 - name: "Import tasks for debian"
-  ansible.builtin.include_tasks: "setup-{{ ansible_facts.os_family | lower }}.yml"
+  ansible.builtin.include_tasks: setup-debian.yml
   when: ansible_facts.os_family == 'Debian'
 
-- name: "Import tasks for redhat7"
-  ansible.builtin.include_tasks: "setup-{{ ansible_facts.os_family | lower }}7.yml"
-  when: ansible_facts.os_family == 'RedHat' and ansible_facts.distribution_major_version == '7'
-
-- name: "Import tasks for redhat >= 8"
-  ansible.builtin.include_tasks: "setup-{{ ansible_facts.os_family | lower }}.yml"
-  when: ansible_facts.os_family == 'RedHat' and ansible_facts.distribution_major_version >= '8'
+- name: "Import tasks for redhat"
+  ansible.builtin.include_tasks: setup-redhat.yml
+  when: ansible_facts.os_family == 'RedHat'
 
 - name: "Disable sssd sockets"
   ansible.builtin.service:
@@ -41,9 +43,11 @@
     src: sssd.conf.j2
     dest: /etc/sssd/sssd.conf
     owner: root
-    group: "{{ sssd_conf_group | default('root') }}"
-    mode: "{{ sssd_conf_mode | default('0600') }}"
+    group: "{{ sssd_conf_group }}"
+    mode: "{{ sssd_conf_mode }}"
     backup: true
+  # The file contains the password of the bind account
+  diff: false
   become: true
   when:
     - sssd_conf_domains is defined
@@ -67,16 +71,27 @@
     group: root
     mode: '0644'
     content: "{{ sssd_svc_override_content }}"
-  notify: Reload systemd
+  notify:
+    - Reload systemd
+    - Restart sssd
   when:
     - sssd_svc_override| bool
+
+# Without configuration, systemd skips the start of sssd
+- name: "Search sssd configuration"
+  ansible.builtin.find:
+    paths: [/etc/sssd, /etc/sssd/conf.d]
+    patterns: "*.conf"
+  register: __sssd_configuration
 
 - name: "Enable and start sssd"
   ansible.builtin.service:
     name: sssd
     enabled: true
     daemon_reload: true
-    state: started
-  when:
-    - sssd_svc_start is defined
-    - sssd_svc_start|bool
+    state: "{{ 'started' if __sssd_configuration.matched > 0 else omit }}"
+  when: sssd_svc_start | bool
+
+- name: "Import tasks for nsswitch on debian"
+  ansible.builtin.include_tasks: nsswitch-debian.yml
+  when: ansible_facts.os_family == 'Debian'

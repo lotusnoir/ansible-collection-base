@@ -2,6 +2,7 @@
 - name: Verify
   hosts: all
   gather_facts: true
+  gather_subset: ['!all', network]
   any_errors_fatal: true
   tasks:
     - name: Collect services as facts
@@ -12,14 +13,19 @@
       register: __elastic_inspect
       changed_when: false
 
-    # Fails while the agent is not healthy
-    - name: Wait for a healthy agent
+    # 2: healthy, 3: degraded, which is normal here since 9.6 because there is no Elasticsearch (exit code not 0)
+    - name: Wait for a running agent
       ansible.builtin.command: elastic-agent status --output json
       register: __elastic_status
       changed_when: false
+      failed_when: false
       retries: 15
       delay: 3
-      until: __elastic_status.stdout | default('') is search('"state":\s*2')
+      until: __elastic_status.stdout is search('^{') and (__elastic_status.stdout | from_json).state in [2, 3]
+
+    - name: Check the agent is running
+      ansible.builtin.assert:
+        that: (__elastic_status.stdout | from_json).state in [2, 3]
 
     - name: Get service properties
       ansible.builtin.systemd_service:

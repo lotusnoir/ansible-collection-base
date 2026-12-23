@@ -4,3 +4,6 @@ nssm_pkg_name: "nssm-{{ nssm_version }}.zip"
 nssm_zip_url: "https://nssm.cc/release/{{ nssm_pkg_name }}"
 # SHA1 published on https://nssm.cc/download, known for 2.24 only: set it with another version, or empty to skip the check
 nssm_checksum: "{{ 'be7b3577c6e3a280e5106a9e9db5b3775931cefc' if nssm_version == '2.24' else '' }}"
+nssm_install_origin: internet  # or local
+# if nssm_install_origin: local, file on the controller
+nssm_local_files: "~/Downloads/shared-files/{{ role_path | basename }}/{{ nssm_pkg_name }}"

@@ -18,6 +18,7 @@ Installs and configures the Prometheus chrony_exporter (SuperQ/chrony_exporter) 
 This role only installs and runs the exporter; it expects chrony (chronyd) to already be installed and reachable via `chrony_exporter_chrony_address` (unix socket or UDP command port).
 
 ## Requirements
+
 - A systemd-based target OS (the service is managed as a systemd unit)
 - chrony/chronyd already installed and running on the target host
 - Outbound HTTPS access to github.com / api.github.com when `chrony_exporter_install_origin: internet`
@@ -88,7 +89,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 ## Generated files layout
 
-```
+```text
 /usr/local/bin/chrony_exporter
 /etc/systemd/system/chrony_exporter.service
 

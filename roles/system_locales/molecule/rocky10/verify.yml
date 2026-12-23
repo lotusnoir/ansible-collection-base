@@ -1,0 +1,17 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  gather_subset: ['!all', network]
+  any_errors_fatal: true
+  tasks:
+    - name: Check the locale is available
+      ansible.builtin.command: 'locale -a'
+      register: __check
+      changed_when: false
+      failed_when: "'en_US.utf8' not in __check.stdout"
+
+    - name: Check the default locale
+      ansible.builtin.command:
+        argv: [grep, -qE, '^LANG="?en_US.UTF-8', "{{ '/etc/default/locale' if ansible_facts.os_family == 'Debian' else '/etc/locale.conf' }}"]
+      changed_when: false

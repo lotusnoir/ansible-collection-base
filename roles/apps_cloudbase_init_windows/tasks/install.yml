@@ -1,0 +1,64 @@
+---
+- name: Check if Cloudbase-Init is installed
+  ansible.windows.win_service_info:
+    name: cloudbase-init
+  register: __cloudbase_init_service
+
+- name: Download and install Cloudbase-Init
+  when: not __cloudbase_init_service.exists
+  block:
+    - name: Create temporary directory
+      ansible.windows.win_tempfile:
+        state: directory
+        prefix: cloudbase_init_
+      register: __cloudbase_init_tmp
+      changed_when: false
+      check_mode: false
+
+    - name: Download Cloudbase-Init MSI
+      ansible.windows.win_get_url:
+        url: "{{ cloudbase_init_url }}"
+        dest: '{{ __cloudbase_init_tmp.path }}\CloudbaseInitSetup.msi'
+        checksum: "{{ cloudbase_init_checksum | default(omit, true) }}"
+        checksum_algorithm: sha256
+      register: __cloudbase_init_download
+      until: __cloudbase_init_download is succeeded
+      retries: 5
+      delay: 2
+      changed_when: false
+      check_mode: false
+      when: cloudbase_init_install_origin == 'internet'
+
+    - name: "Copy the package from the controller"
+      ansible.windows.win_copy:
+        src: "{{ cloudbase_init_local_files }}"
+        dest: '{{ __cloudbase_init_tmp.path }}\CloudbaseInitSetup.msi'
+      changed_when: false
+      check_mode: false
+      when: cloudbase_init_install_origin == 'local'
+
+    # win_package adds /qn and /norestart itself
+    - name: Install Cloudbase-Init silently
+      ansible.windows.win_package:
+        path: '{{ __cloudbase_init_tmp.path }}\CloudbaseInitSetup.msi'
+        arguments: >-
+          LOGGINGSERIALPORTNAME={{ cloudbase_init_logging_serial_port }}
+          RUN_SERVICE_AS_LOCAL_SYSTEM=1
+        state: present
+
+  always:
+    - name: Remove temporary directory
+      ansible.windows.win_file:
+        path: "{{ __cloudbase_init_tmp.path }}"
+        state: absent
+      changed_when: false
+      check_mode: false
+      when: __cloudbase_init_tmp.path is defined
+
+# Not started here: the service runs its plugins (hostname, password, user data, reboot...) at the next
+# boot then stops, "state: started" would run them again each time the role is played
+- name: Ensure Cloudbase-Init service is enabled
+  ansible.windows.win_service:
+    name: cloudbase-init
+    start_mode: auto
+  when: not ansible_check_mode or __cloudbase_init_service.exists

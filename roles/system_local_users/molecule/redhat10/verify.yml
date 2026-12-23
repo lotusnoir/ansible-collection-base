@@ -1,0 +1,28 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  gather_subset: ['!all', network]
+  any_errors_fatal: true
+  tasks:
+    - name: Check the user
+      ansible.builtin.command: 'getent passwd titi'
+      register: __check
+      changed_when: false
+      failed_when: "'/tmp/titi:/usr/sbin/nologin' not in __check.stdout"
+
+    - name: Check the group
+      ansible.builtin.command: 'getent group titi'
+      changed_when: false
+
+    - name: Check the home directory
+      ansible.builtin.command: 'stat -c %U /tmp/titi'
+      register: __check
+      changed_when: false
+      failed_when: __check.stdout != 'titi'
+
+    - name: Check a removed user does not exist
+      ansible.builtin.command: 'getent passwd molecule_removed'
+      register: __check
+      changed_when: false
+      failed_when: __check.rc != 2

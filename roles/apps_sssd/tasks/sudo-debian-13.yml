@@ -1,0 +1,27 @@
+---
+# On Debian 13, sudo refuses to run when the sudoers line of nsswitch.conf contains "sss" and sssd is not running:
+# the tasks following the installation would fail. The line comes from libnss-sudo ("files"), then libsss-sudo adds
+# "sss" to it. Without this line sudo reads the files only and libsss-sudo adds nothing.
+# nsswitch-debian.yml writes it back once sssd is running.
+- name: "DEBIAN13 | Gather package facts"
+  ansible.builtin.package_facts:
+    manager: auto
+
+- name: "DEBIAN13 | Prevent libsss-sudo from changing nsswitch"
+  when: "'libsss-sudo' not in ansible_facts.packages"
+  block:
+    - name: "DEBIAN13 | Install libnss-sudo"
+      ansible.builtin.apt:
+        name: libnss-sudo
+        state: present
+        update_cache: true
+      register: __pkg_result
+      retries: 12
+      delay: 10
+      until: __pkg_result is success
+
+    - name: "DEBIAN13 | Remove default sudoers line from nsswitch"
+      ansible.builtin.lineinfile:
+        path: /etc/nsswitch.conf
+        regexp: '^sudoers:\s+files\s*$'
+        state: absent

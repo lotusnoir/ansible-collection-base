@@ -1,10 +1,13 @@
 ---
 ### Install
 # Not fluentbit_version, which is used by the Linux role
-fluentbit_win_version: "2.1.10"
+fluentbit_win_version: "5.2.2"
 fluentbit_win_url: "https://packages.fluentbit.io/windows/fluent-bit-{{ fluentbit_win_version }}-win64.exe"
 # SHA256 file used to check the installer, empty to skip the check (mirror without this file)
 fluentbit_win_checksum_url: "{{ fluentbit_win_url }}.sha256"
+fluentbit_win_install_origin: internet  # or local
+# if fluentbit_win_install_origin: local, file on the controller
+fluentbit_win_local_files: "~/Downloads/shared-files/{{ role_path | basename }}/{{ fluentbit_win_url | basename }}"
 
 ### Config file
 fluentbit_log_dir: "/var/log/fluentbit"

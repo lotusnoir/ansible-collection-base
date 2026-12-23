@@ -4,25 +4,30 @@
     rescan_scsi_command: "/sbin/rescan-scsi-bus"
   when:
     - ansible_facts.distribution | replace(' ','') | lower == 'debian'
-    - ansible_distribution_release not in ('bookworm', 'sid')
+    - ansible_facts.distribution_release not in ('bookworm', 'sid')
     - ansible_facts.distribution_major_version is version(10, '<=')
 
-- name: Ensure rescan exist
+# Only the disks declared in lvm_groups. A partition has no "device" folder: it is skipped
+- name: Check which disks can be rescanned
   ansible.builtin.stat:
-    path: "/sys/class/block/sdb/device"
-  changed_when: false
-  register: scsi_disk
+    path: "/sys/class/block/{{ item | basename }}/device"
+  register: __lvm_disks
+  loop: "{{ lvm_groups | map(attribute='disks', default=[]) | flatten | unique }}"
 
-- name: Checking for scsi devices
-  ansible.builtin.shell: "echo '1' > /sys/class/block/sdb/device/rescan"
+- name: Rescan the size of the disks
+  ansible.builtin.shell: "echo '1' > /sys/class/block/{{ item.item | basename }}/device/rescan"
   become: true
   changed_when: false
-  when: scsi_disk.stat.exists
+  loop: "{{ __lvm_disks.results | selectattr('stat.exists') }}"
+  loop_control:
+    label: "{{ item.item }}"
 
 - name: Resize of physical volumes
-  ansible.builtin.command: "pvresize /dev/sdb"
+  ansible.builtin.command: "pvresize {{ item }}"
+  become: true
   changed_when: false
   failed_when: false
+  loop: "{{ lvm_groups | map(attribute='disks', default=[]) | flatten | unique }}"
 
 - name: Debian tasks
   ansible.builtin.include_tasks: debian.yml

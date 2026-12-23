@@ -3,8 +3,24 @@
   hosts: all
   become: true
   any_errors_fatal: true
+  gather_facts: false
+
+  pre_tasks:
+    - name: Get minimal facts
+      ansible.builtin.setup:
+        gather_subset:
+          - '!all'
+          - 'distribution'
 
   tasks:
     - name: Include role
       ansible.builtin.include_role:
         name: ansible-system_ldap_entries
+      vars:
+        ansible_python_interpreter: "{{ '/usr/libexec/platform-python' if ansible_facts.distribution ~ ansible_facts.distribution_major_version == 'OracleLinux8' else 'auto_silent' }}"
+        ldap_entries_executor: "{{ inventory_hostname }}"
+        ldap_entries_server_uri: "ldap://127.0.0.1:3389"
+        ldap_entries_bind_dn: "cn=admin,dc=test,dc=fr"
+        ldap_entries_bind_pw: "molecule"
+        ldap_entries_start_tls: false
+        ldap_entries_vm_name: "moleculevm"

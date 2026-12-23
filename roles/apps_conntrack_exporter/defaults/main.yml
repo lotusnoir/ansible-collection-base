@@ -5,6 +5,9 @@ conntrack_exporter_version: "{{ '0.3' if ansible_facts.os_family == 'RedHat' and
 conntrack_exporter_url: "https://github.com/hiveco/conntrack_exporter/releases/download/v{{ conntrack_exporter_version }}/conntrack_exporter-amd64-linux"
 # Upstream publishes no checksum: known ones are in vars/main.yml, set it for another version or binary, "" to skip the check
 conntrack_exporter_checksum: "{{ __conntrack_exporter_checksums[conntrack_exporter_version] | default('') }}"
+conntrack_exporter_install_origin: internet  # or local
+# if conntrack_exporter_install_origin: local, file on the controller
+conntrack_exporter_local_files: "~/Downloads/shared-files/{{ role_path | basename }}/conntrack_exporter-{{ conntrack_exporter_version }}"
 conntrack_exporter_install_dir: "/usr/local/bin"
 conntrack_exporter_force_install: false
 

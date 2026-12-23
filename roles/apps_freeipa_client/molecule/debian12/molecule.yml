@@ -1,4 +1,7 @@
 ---
+# Nothing to install before the test
+prerun: false
+
 dependency:
   name: galaxy
   options:
@@ -11,15 +14,12 @@ driver:
 scenario:
   name: debian12
   test_sequence:
-    - cleanup
     - destroy
-    - syntax
     - create
     - prepare
     - converge
     - idempotence
-    - side_effect
-    - cleanup
+    - verify
     - destroy
 
 platforms:
@@ -46,6 +46,7 @@ provisioner:
       callbacks_enabled: timer, profile_tasks, profile_roles
       verbosity: 3
       forks: 20
+      pipelining: true
       host_key_checking: false
     ssh_connection:
       pipelining: true

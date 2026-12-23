@@ -1,0 +1,21 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  gather_subset: ['!all', network]
+  any_errors_fatal: true
+  tasks:
+    - name: Check the block of /etc/profile
+      ansible.builtin.command:
+        argv: [grep, -qE, '^export test=ok', /etc/profile]
+      changed_when: false
+
+    - name: Check a login shell reads the files
+      ansible.builtin.command: 'bash -lc ''printenv http_proxy'''
+      register: __check
+      changed_when: false
+      failed_when: "'squid.example.com' not in __check.stdout"
+
+    - name: Check the removed file
+      ansible.builtin.command: 'test ! -e /etc/profile.d/test.sh'
+      changed_when: false

@@ -18,6 +18,7 @@ Installs a HashiCorp Consul agent on Windows from the official release, deploys 
 Compares the version reported by the installed `consul.exe` with `consul_win_version` and, only when they differ, downloads the release archive, checks its SHA256 and replaces the binary. Then deploys `consul.hcl` and the optional JSON files, and creates and starts the `Consul-service` service with NSSM. A change of the configuration or of the service options restarts the agent.
 
 ## Requirements
+
 - Collections `ansible.windows` and `community.windows`
 - NSSM on the host (`nssm.exe` in the PATH), installed for example by `ansible-apps_nssm_windows`
 
@@ -31,6 +32,13 @@ Compares the version reported by the installed `consul.exe` with `consul_win_ver
 
 See [variables](/defaults/main.yml) for the full list with raw defaults.
 
+### Source of the files
+
+| Variable | Default | Description |
+|----------|---------|--------------|
+| `consul_win_install_origin` | `internet` | `internet`: download, `local`: copy the file from the controller. |
+| `consul_win_local_files` | see defaults | File on the controller, used when `consul_win_install_origin` is `local`. Its checksum is not verified. |
+
 ### Install
 
 | Variable | Default | Description |
@@ -38,7 +46,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 | `consul_win_install_path` | `c:\\consul` | Base directory. |
 | `consul_win_configd_path` | `<consul_win_install_path>\consul.d` | Configuration directory, readable by SYSTEM and Administrators only. |
 | `consul_win_bin_path` | `<consul_win_install_path>` | Directory of `consul.exe`. |
-| `consul_win_version` | `1.16.1` | Release to install. |
+| `consul_win_version` | `2.1.1` | Release to install. |
 | `consul_win_pkg` | `consul_<version>_windows_amd64.zip` | Archive name. |
 | `consul_win_zip_url` | HashiCorp release URL | URL of the archive. |
 | `consul_win_checksum_url` | `consul_<version>_SHA256SUMS` next to the archive | SHA256 list used to check the archive. Set it to an empty string for a mirror which does not provide this file. |
@@ -73,7 +81,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 ## Generated files layout
 
-```
+```text
 {{ consul_win_bin_path }}\consul.exe
 {{ consul_win_configd_path }}\consul.hcl
 {{ consul_win_configd_path }}\<key>.json   (one per consul_win_agent_config_d entry)

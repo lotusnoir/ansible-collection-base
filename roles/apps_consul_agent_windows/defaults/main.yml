@@ -5,11 +5,14 @@ consul_win_configd_path: "{{ consul_win_install_path }}\\consul.d"
 consul_win_bin_path: "{{ consul_win_install_path }}"
 
 # binary
-consul_win_version: "1.16.1"
+consul_win_version: "2.1.1"
 consul_win_pkg: "consul_{{ consul_win_version }}_windows_amd64.zip"
 consul_win_zip_url: "https://releases.hashicorp.com/consul/{{ consul_win_version }}/{{ consul_win_pkg }}"
 # SHA256 list used to check the archive, empty to skip the check (mirror without this file)
 consul_win_checksum_url: "{{ consul_win_zip_url | dirname }}/consul_{{ consul_win_version }}_SHA256SUMS"
+consul_win_install_origin: internet  # or local
+# if consul_win_install_origin: local, file on the controller
+consul_win_local_files: "~/Downloads/shared-files/{{ role_path | basename }}/{{ consul_win_pkg }}"
 
 # Config file, consul does not start without at least a data_dir
 consul_win_client_configuration: ""

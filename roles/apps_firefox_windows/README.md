@@ -18,6 +18,7 @@ Installs Mozilla Firefox on Windows from the MSI published by Mozilla.
 Downloads the MSI given by `firefox_url`, checks its SHA256 and installs it when Firefox is missing or older than the version found in the URL.
 
 ## Requirements
+
 - Collections `ansible.windows` and `community.windows`
 
 ## Supported platforms
@@ -29,6 +30,13 @@ Downloads the MSI given by `firefox_url`, checks its SHA256 and installs it when
 ## Role variables
 
 See [variables](/defaults/main.yml) for the full list with raw defaults.
+
+### Source of the files
+
+| Variable | Default | Description |
+|----------|---------|--------------|
+| `firefox_install_origin` | `internet` | `internet`: download, `local`: copy the file from the controller. |
+| `firefox_local_files` | see defaults | File on the controller, used when `firefox_install_origin` is `local`. Its checksum is not verified. |
 
 ### Install
 
@@ -53,7 +61,7 @@ Internal variables (`vars/main.yml`): version, checksum list and file name are d
 
 ## Generated files layout
 
-```
+```text
 C:\Program Files\Mozilla Firefox\firefox.exe
 
 ```

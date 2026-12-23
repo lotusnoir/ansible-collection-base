@@ -21,6 +21,16 @@ Supports Ubuntu (focal, jammy, noble, resolute), Debian (buster, bullseye, bookw
 
 none
 
+## Supported platforms
+
+| OS | Versions |
+|----|----------|
+| Ubuntu | jammy, noble, resolute |
+| Debian | bullseye, bookworm, trixie |
+| Rocky | 8, 9, 10 |
+| OracleLinux | 8, 9, 10 |
+| RedHat | 8, 9, 10 |
+
 ## Role variables
 
 See [variables](/defaults/main.yml) for the full list with raw defaults.
@@ -40,6 +50,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 | `motd_script_default` | `true` | Deploy the role's built-in `infos.sh.j2` script. |
 | `motd_script_default_priority` | `20` | Numeric prefix used for the deployed script filename (e.g. `20-infos`) and for the `motd_script_add_profile` entry registered on RedHat. |
 | `motd_check_boot_device` | `false` | Enable boot device health reporting in the script. |
+| `motd_check_pending_reboot` | `false` | Show whether a reboot is pending in the default script. |
 | `motd_boot_device` | `sda` | Block device checked when `motd_check_boot_device` is enabled. |
 | `motd_print_processes` | `false` | Display running process information in the MOTD. |
 | `motd_print_ansible_groups` | `false` | Display the Ansible inventory groups the host belongs to. |
@@ -64,7 +75,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 ## Generated files layout
 
-```
+```text
 /etc/motd                               (removed)
 /etc/update-motd.d/{{ motd_script_default_priority }}-infos   (Debian/Ubuntu)
 /etc/motd.d/{{ motd_script_default_priority }}-infos          (RedHat)
@@ -79,6 +90,12 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 |-----|-------|
 | `always` | Entire role (checks, OS variable loading, install/cleanup/deploy tasks) — no granular tags exposed yet. |
 
+## Handlers
+
+| Handler | Description |
+|---------|--------------|
+| `Restore SELinux context on motd script` | Runs `restorecon` on `/etc/motd.d/20-infos`; failures are ignored. |
+
 ## Examples
 
 Default dynamic MOTD deployment, removing distro defaults.
@@ -90,14 +107,7 @@ Default dynamic MOTD deployment, removing distro defaults.
   become_method: sudo
   gather_facts: true
   roles:
-    - role: ansible-system_motd # or lotusnoir.base.system_motd
-- hosts: system_motd
-    become: true
-    become_method: sudo
-    gather_facts: true
-    roles:
-      - role: lotusnoir.base.system_motd
-
+    - role: lotusnoir.base.system_motd
 ```
 
 Disable the built-in script and ship fully custom content instead.
@@ -110,7 +120,7 @@ Disable the built-in script and ship fully custom content instead.
   gather_facts: true
   roles:
     - role: ansible-system_motd # or lotusnoir.base.system_motd
-vars:
+  vars:
     motd_script_default: false
     motd_script_content:
       - name: titi.sh

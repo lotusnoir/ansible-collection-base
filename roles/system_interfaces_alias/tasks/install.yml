@@ -1,4 +1,28 @@
 ---
+- name: "Validate interfaces_alias_ips entries"
+  ansible.builtin.assert:
+    that:
+      - item.address is defined
+    fail_msg: >-
+      Each interfaces_alias_ips entry needs at least an 'address' key
+      (got: {{ item }})
+  loop: "{{ interfaces_alias_ips }}"
+  loop_control:
+    label: "{{ item.address | default('(missing address)') }}"
+  when: interfaces_alias_ips | length > 0
+
+- name: Warn if alias entry relies on an undetected default route
+  ansible.builtin.assert:
+    that:
+      - item.interface is defined or (ansible_facts.default_ipv4 | default({})) | length > 0
+    fail_msg: >-
+      interfaces_alias_ips entry {{ item }} has no 'interface' set and no default
+      IPv4 route was detected on this host — specify 'interface' explicitly.
+  loop: "{{ interfaces_alias_ips }}"
+  loop_control:
+    label: "{{ item.address | default('?') }}"
+  when: interfaces_alias_ips | length > 0
+
 - name: "DEBIAN | Install requirement"
   ansible.builtin.package:
     name: "{{ network_packages }}"
@@ -7,16 +31,18 @@
   retries: 12
   delay: 10
   until: __pkg_result is success
-  when: ansible_facts.os_family == 'Debian'
-
-- name: "Add interfaces alias ips"
-  ansible.builtin.template:
-    src: interfaces_alias.j2
-    dest: /etc/network/interfaces.d/interfaces_alias
-    owner: root
-    group: root
-    mode: '0644'
-  notify: "Restart interfaces alias"
   when:
-    - interfaces_alias_ips is defined
+    - network_packages | default([]) | length > 0
+    - interfaces_alias_ips | length > 0
+
+- name: "Configure aliases (ifupdown backend)"
+  ansible.builtin.include_tasks: install_ifupdown.yml
+  when:
+    - ansible_facts.os_family == 'Debian'
+    - interfaces_alias_ips | length > 0
+
+- name: "Configure aliases (nmcli backend)"
+  ansible.builtin.include_tasks: install_nmcli.yml
+  when:
+    - ansible_facts.os_family in ['RedHat', 'Rocky', 'OracleLinux']
     - interfaces_alias_ips | length > 0

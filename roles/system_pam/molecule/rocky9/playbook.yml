@@ -1,0 +1,41 @@
+---
+- name: Run role
+  hosts: all
+  become: true
+  any_errors_fatal: true
+  gather_facts: false
+
+  pre_tasks:
+    - name: Get minimal facts
+      ansible.builtin.setup:
+        gather_subset:
+          - '!all'
+          - 'distribution'
+
+  tasks:
+    - name: Include role
+      ansible.builtin.include_role:
+        name: ansible-system_pam
+      vars:
+        pam_hardening:
+          common-auth:
+            - type: auth
+              control: optional
+              module: pam_faildelay.so
+              args:
+                - delay=2000000
+              position: top
+          system-auth:
+            - type: auth
+              control: optional
+              module: pam_faildelay.so
+              args:
+                - delay=2000000
+              position: top
+          password-auth:
+            - type: auth
+              control: optional
+              module: pam_faildelay.so
+              args:
+                - delay=2000000
+              position: top

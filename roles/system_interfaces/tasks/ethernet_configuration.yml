@@ -10,7 +10,7 @@
   notify:
     - Bounce network devices
   vars:
-    ether_check: "{{ item | ether_check }}"
+    ether_check: "{{ item | lotusnoir.base.ether_check }}"
 
 - name: Create the network configuration file for ethernet devices
   become: true

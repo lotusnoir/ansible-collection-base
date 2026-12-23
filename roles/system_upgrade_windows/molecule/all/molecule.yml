@@ -1,17 +1,23 @@
 ---
+# Nothing to install before the test
+prerun: false
+
 dependency:
   name: galaxy
+  options:
+    role-file: requirements.yml
+    requirements-file: ""   # suppress collection install entirely if unsupported by your molecule_plugins version
+
 driver:
   name: docker
+
 scenario:
   name: all
   test_sequence:
     - destroy
     - create
-    - prepare
     - converge
     - idempotence
-    # - verify
     - destroy
 
 platforms:
@@ -27,25 +33,18 @@ provisioner:
       callbacks_enabled: timer, profile_tasks, profile_roles
       verbosity: 3
       forks: 20
+      pipelining: true
       host_key_checking: false
     ssh_connection:
       pipelining: true
       ssh_args: -o ControlMaster=auto -o ControlPersist=600s
   log: true
   playbooks:
-    prepare: prepare.yml
     converge: playbook.yml
   inventory:
     group_vars:
       python3:
         ansible_python_interpreter: /usr/bin/python3
-    host_vars:
-      bullseye:
-        ansible_python_interpreter: "/usr/bin/python3.9"
-      bookworm:
-        ansible_python_interpreter: "/usr/bin/python3.9"
-      trixie:
-        ansible_python_interpreter: "/usr/bin/python3.9"
 
 verifier:
   name: ansible

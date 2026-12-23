@@ -1,7 +1,18 @@
 ---
 - name: "Restart interfaces alias"
-  ansible.builtin.shell: "ifdown {{ item.interface | default(ansible_default_ipv4.interface) }}:{{ ansible_loop.index }}; sleep 1; ifup {{ item.interface | default(ansible_default_ipv4.interface) }}:{{ ansible_loop.index }}"
+  ansible.builtin.shell: "ifdown {{ item.interface | default((ansible_facts.default_ipv4 | default({})).interface | default(omit), true) }}:{{ ansible_loop.index }}; sleep 1; ifup {{ item.interface | default((ansible_facts.default_ipv4 | default({})).interface | default(omit), true) }}:{{ ansible_loop.index }}"
+  register: __restart_alias_result
+  failed_when:
+    - __restart_alias_result.rc != 0
+    - "'does not exist' not in __restart_alias_result.stderr"
   changed_when: false
   loop: "{{ interfaces_alias_ips }}"
   loop_control:
     extended: 'yes'
+    label: "{{ item.address | default('?') }}"
+
+# Applies the new addresses without cutting the interface
+- name: "Reapply NetworkManager devices"
+  ansible.builtin.command: "nmcli device reapply {{ item }}"
+  changed_when: false
+  loop: "{{ __alias_interfaces }}"

@@ -9,7 +9,6 @@ rules:
     max-spaces-inside: 1
   brackets: enable
   colons: enable
-  commas: enable
 
   comments:
     require-starting-space: false
@@ -31,9 +30,6 @@ rules:
 
   key-duplicates: enable
   key-ordering: disable             # indispensable pour Ansible/Jinja
-
-  line-length:
-    max: 200
 
   new-line-at-end-of-file: enable
   new-lines: enable

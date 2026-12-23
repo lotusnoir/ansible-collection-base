@@ -2,10 +2,10 @@
 - name: Verify
   hosts: all
   gather_facts: true
+  gather_subset: ['!all', network]
   any_errors_fatal: true
   tasks:
     - name: "Verify tasks"
-      when: not (ansible_facts.os_family in ['RedHat', 'Rocky', 'OracleLinux'] and ansible_facts.distribution_major_version == '8')
       block:
         - name: Collect packages as facts
           ansible.builtin.package_facts:
@@ -14,3 +14,10 @@
           ansible.builtin.assert:
             that:
               - "'logrotate' in ansible_facts.packages"
+
+    - name: Check logrotate can use the configuration
+      ansible.builtin.command: logrotate -d /etc/logrotate.d/molecule
+      register: __check
+      changed_when: false
+      # A missing state file is normal before the first rotation
+      failed_when: "__check.rc != 0 or __check.stderr is search('error: (?!error opening state file)')"

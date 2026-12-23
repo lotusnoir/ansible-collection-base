@@ -1,0 +1,20 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  gather_subset: ['!all', network]
+  any_errors_fatal: true
+  tasks:
+    - name: Check no upgrade is pending
+      ansible.builtin.command: 'apt-get --simulate dist-upgrade'
+      register: __check
+      changed_when: false
+      failed_when: __check.stdout is search('(?m)^Inst (?!openss)')
+      when: ansible_facts.os_family == 'Debian'
+
+    - name: Check no upgrade is pending with dnf
+      ansible.builtin.command: 'dnf -q check-update'
+      register: __check
+      changed_when: false
+      failed_when: __check.rc not in [0, 100] or (__check.stdout_lines | select('search', '^[a-z].*[.](x86_64|noarch) ') | reject('search', '^openss') | length > 0)
+      when: ansible_facts.os_family == 'RedHat'

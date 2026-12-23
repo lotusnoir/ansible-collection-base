@@ -10,7 +10,7 @@ apt_sources_debian_components:
   - main
 #  - contrib
 #  - non-free
-apt_sources_debian_distribution: "{{ ansible_distribution_release }}"
+apt_sources_debian_distribution: "{{ ansible_facts.distribution_release }}"
 apt_sources_debian_repository_url: http://deb.debian.org
 apt_sources_debian_debug_repository_url: http://debug.mirrors.debian.org
 apt_sources_enable_backports: false

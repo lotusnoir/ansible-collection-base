@@ -18,7 +18,18 @@ Manages kernel modules: load specific modules at boot, blacklist unwanted module
 Supports Ubuntu (focal, jammy, noble, resolute), Debian (buster, bullseye, bookworm, trixie), Rocky/OracleLinux/RedHat (8, 9, 10). Three independent targets: modules loaded at boot (/etc/modules-load.d/modules.conf + immediate modprobe), blacklisted modules (/etc/modprobe.d/blacklist.conf + immediate unload attempt), and per-module options files (/etc/modprobe.d/<module>.conf). Containers typically fail to run this role meaningfully (no real kernel module management inside a container) — test on VMs/bare metal targets where possible.
 
 ## Requirements
+
 - community.general collection (modprobe module)
+
+## Supported platforms
+
+| OS | Versions |
+|----|----------|
+| Ubuntu | jammy, noble, resolute |
+| Debian | bullseye, bookworm, trixie |
+| Rocky | 8, 9, 10 |
+| OracleLinux | 8, 9, 10 |
+| RedHat | 8, 9, 10 |
 
 ## Role variables
 
@@ -61,7 +72,7 @@ _modules_load_file (/etc/modules-load.d/modules.conf) and _modules_modprobe_dir 
 
 ## Generated files layout
 
-```
+```text
 /etc/modules-load.d/modules.conf                (if modules_load is non-empty)
 /etc/modprobe.d/blacklist.conf                   (if modules_blacklist is non-empty)
 /etc/modprobe.d/<module_name>.conf                (one per key in modules_options)
@@ -73,13 +84,11 @@ _modules_load_file (/etc/modules-load.d/modules.conf) and _modules_modprobe_dir 
 
 | Tag | Scope |
 |-----|-------|
-| `setup` | Distribution support check, success run flag creation. |
-| `modules` | Entire install.yml. |
+| `always` | Distribution support check, success run flag creation. |
 | `modules_package` | kmod package installation (RedHat family only). |
 | `modules_load` | Modules-to-load-at-boot configuration and immediate modprobe. |
 | `modules_blacklist` | Blacklist configuration and immediate unload attempt. |
 | `modules_options` | Per-module modprobe.d options files. |
-| `initramfs` | Update initramfs handler (on handlers/main.yml). |
 
 ## Handlers
 
@@ -99,8 +108,7 @@ Default behavior: only ensure kmod is installed on RedHat family, no module conf
   gather_facts: true
   roles:
     - role: ansible-system_modules # or lotusnoir.base.system_modules
-vars: {}
-
+  vars: {}
 ```
 
 Load netfilter conntrack modules at boot with custom hashsize/max options.
@@ -113,7 +121,7 @@ Load netfilter conntrack modules at boot with custom hashsize/max options.
   gather_facts: true
   roles:
     - role: ansible-system_modules # or lotusnoir.base.system_modules
-vars:
+  vars:
     modules_load:
       - nf_conntrack
       - nf_defrag_ipv4
@@ -122,7 +130,6 @@ vars:
       nf_conntrack: |
         options nf_conntrack hashsize=65536
         options nf_conntrack max=262144
-
 ```
 
 Blacklist an unused I2C module on a server where it causes boot delays or conflicts.
@@ -135,10 +142,9 @@ Blacklist an unused I2C module on a server where it causes boot delays or confli
   gather_facts: true
   roles:
     - role: ansible-system_modules # or lotusnoir.base.system_modules
-vars:
+  vars:
     modules_blacklist:
       - i2c_piix4
-
 ```
 
 Combine boot-time loading, blacklisting and per-module options in a single run.
@@ -151,7 +157,7 @@ Combine boot-time loading, blacklisting and per-module options in a single run.
   gather_facts: true
   roles:
     - role: ansible-system_modules # or lotusnoir.base.system_modules
-vars:
+  vars:
     modules_load:
       - nf_conntrack
     modules_blacklist:

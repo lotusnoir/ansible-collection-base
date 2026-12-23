@@ -47,7 +47,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 ## Generated files layout
 
-```
+```text
 /etc/apparmor.d/<profile>        (complain flag removed)
 /var/cache/ansible/<role_name>   (success run flag, when success_run_flag is true, on Debian/RedHat)
 

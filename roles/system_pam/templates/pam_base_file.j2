@@ -1,0 +1,4 @@
+{{ ansible_managed | comment }}
+{% for line in pam_base_lines %}
+{{ line }}
+{% endfor %}

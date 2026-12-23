@@ -1,0 +1,20 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  gather_subset: ['!all', network]
+  any_errors_fatal: true
+  tasks:
+    - name: Check faillock
+      ansible.builtin.command:
+        argv: [grep, -qE, '^deny *= *3', /etc/security/faillock.conf]
+      changed_when: false
+
+    - name: Check the added module
+      ansible.builtin.command:
+        argv: [grep, -qE, '^auth .*pam_faildelay.so.*delay=2000000', "{{ '/etc/pam.d/common-auth' if ansible_facts.os_family == 'Debian' else '/etc/pam.d/system-auth' }}"]
+      changed_when: false
+
+    - name: Check a session can still be opened
+      ansible.builtin.command: 'su - pamtestuser -c true'
+      changed_when: false

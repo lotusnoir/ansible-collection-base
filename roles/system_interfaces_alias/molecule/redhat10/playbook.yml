@@ -3,8 +3,21 @@
   hosts: all
   become: true
   any_errors_fatal: true
+  gather_facts: false
+
+  pre_tasks:
+    - name: Get minimal facts
+      ansible.builtin.setup:
+        gather_subset:
+          - '!all'
+          - distribution
+          - network
 
   tasks:
     - name: Include role
       ansible.builtin.include_role:
         name: ansible-system_interfaces_alias
+      vars:
+        interfaces_alias_ips:
+          - address: 10.64.36.28
+            netmask: 255.255.255.0

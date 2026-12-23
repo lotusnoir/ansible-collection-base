@@ -79,7 +79,7 @@ Internal variables (`vars/<os_family>.yml`): `_package`, and `_clean_file` (file
 
 ## Generated files layout
 
-```
+```text
 /etc/cloud/cloud.cfg.d/99-datasource_list.cfg   (only when cloudinit_manage_cfg is true)
 /etc/cloud/cloud.cfg                             (only when cloudinit_manage_cfg is true)
 /var/cache/ansible/<role_name>                   (success run flag, when success_run_flag is true)

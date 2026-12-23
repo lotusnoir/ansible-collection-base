@@ -1,1 +1,3 @@
-requires_ansible: ">=2.18.11"
+---
+# 2.15 is the last version able to manage the hosts with Python 3.6 (Enterprise Linux 8)
+requires_ansible: ">=2.15.0"

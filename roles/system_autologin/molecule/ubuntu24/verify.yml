@@ -1,0 +1,17 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  gather_subset: ['!all', network]
+  any_errors_fatal: true
+  tasks:
+    - name: Check sudo works without password for the user
+      ansible.builtin.command: 'sudo -l -U autologintestuser'
+      register: __check
+      changed_when: false
+      failed_when: "'NOPASSWD' not in __check.stdout"
+
+    - name: Check the ssh key of the user
+      ansible.builtin.command:
+        argv: [grep, -qE, '^ssh-ed25519 ', /home/autologintestuser/.ssh/authorized_keys]
+      changed_when: false

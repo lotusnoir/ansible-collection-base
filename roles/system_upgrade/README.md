@@ -21,6 +21,16 @@ Supports Ubuntu (focal, jammy, noble, resolute), Debian (buster, bullseye, bookw
 
 none
 
+## Supported platforms
+
+| OS | Versions |
+|----|----------|
+| Ubuntu | jammy, noble, resolute |
+| Debian | bullseye, bookworm, trixie |
+| Rocky | 8, 9, 10 |
+| OracleLinux | 8, 9, 10 |
+| RedHat | 8, 9, 10 |
+
 ## Role variables
 
 See [variables](/defaults/main.yml) for the full list with raw defaults.
@@ -44,32 +54,28 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 | Variable | Default | Description |
 |----------|---------|--------------|
-| `upgrade_autoreboot` | `false` | If true, reboots the host when a reboot is actually required (detected via /var/run/reboot-required on Debian/Ubuntu, needs-restarting -r on RedHat family) — the role always waits for the host to come back afterwards, regardless of upgrade_reboot_confirmation. |
+| `upgrade_autoreboot` | `false` | Debian family only. If true, reboots the host when /var/run/reboot-required exists and waits for it to come back. The role never reboots RedHat hosts. |
 | `upgrade_reboot_confirmation` | `false` | If true, pauses and asks for interactive confirmation before rebooting (only relevant when upgrade_autoreboot is true and a reboot is actually required). |
 
-### Safety / opt-in risky behaviors
+### RedHat kernels
 
 | Variable | Default | Description |
 |----------|---------|--------------|
-| `upgrade_force_kill_stuck_apt` | `false` | Debian/Ubuntu only. If true, force-kills (SIGKILL) any process matching apt/dpkg found running before the upgrade. Disabled by default: can corrupt dpkg's state if it kills a legitimate in-progress transaction rather than a genuinely stuck one. When false, stuck processes are only reported via a warning. |
-| `upgrade_allow_nobest` | `false` | RedHat family only. If true, passes nobest: true to dnf during the full upgrade, allowing it to silently install non-"best" package versions to resolve dependency conflicts. Disabled by default: conflicts should surface as failures to be investigated rather than being silently papered over. |
 | `upgrade_yum_max_kernels` | `2` | RedHat family only. Sets installonly_limit in /etc/yum.conf — maximum number of kernel versions kept installed. Only configures the threshold; does not itself trigger removal of old kernels beyond what dnf/yum apply automatically based on this setting. |
 
 required_package (vars/debian.yml, vars/debian-11.yml, vars/redhat.yml, internal): package(s) needed by the role's own tooling — bsdmainutils / bsdextrautils (column, for Debian ≤ 10/11 output formatting — removed in the current fix, see Notes) and python3-dnf-plugin-versionlock + yum-utils (RedHat family, required for yum versionlock and package-cleanup). Not meant to be overridden directly; override the underlying vars file if a different package name applies to a target.
 
 ### Notes
 
-> upgrade_simulation defaults to true: running this role with no vars set is safe and only reports pending upgrades, as advertised in the top-level role description.
+> upgrade_simulation defaults to true and prevents the package upgrade itself. It is not a full dry run: hold/unhold policy, helper packages, stuck APT process killing and upgrade_clean are still applied.
 >
-> Stuck APT/dpkg process handling is now opt-in (upgrade_force_kill_stuck_apt): the role used to force-kill (pkill -9 -f 'apt|dpkg') any matching process unconditionally on every run, which could kill a legitimate in-progress transaction and corrupt dpkg's state. It now only detects and warns by default.
+> WARNING, Debian family: every run, simulation included, starts by killing (pkill -9) apt/dpkg processes when one is detected. This can interrupt a legitimate transaction and corrupt dpkg's state.
 >
-> Reboot wait is now unconditional: whenever upgrade_autoreboot triggers an actual reboot (because one is required), the role always waits for the host to come back on port 22 — this no longer depends on upgrade_reboot_confirmation, to avoid silently leaving a rebooted host unmonitored.
+> RedHat family has no reboot detection: upgrade_autoreboot and upgrade_reboot_confirmation have no effect, and upgrade_pkgs_confirmation is not implemented either.
 >
-> RedHat family now has an explicit reboot-required detection (needs-restarting -r, requires the needs-restarting tool from yum-utils) — previously the RedHat path had no reboot detection at all, unlike the Debian path (/var/run/reboot-required).
+> RedHat family: the upgrade always runs with nobest: true, so dependency conflicts may be silently resolved with older package versions.
 >
-> nobest is no longer forced to true on RedHat's full upgrade: it now defaults to false (upgrade_allow_nobest) so that real dependency conflicts surface as failures instead of being silently resolved with downgraded package versions.
->
-> package-cleanup --leaves (RedHat, upgrade_clean) now excludes packages listed in upgrade_hold_pkg, and requires yum-utils (added to vars/redhat.yml) — previously it had no dependency guarantee and no protection for held packages.
+> RedHat family: upgrade_clean removes every package listed by package-cleanup --leaves, held packages included.
 >
 > All package installations/upgrades retry up to 12 times with a 10s delay to absorb transient repository/lock issues.
 >
@@ -78,7 +84,7 @@ required_package (vars/debian.yml, vars/debian-11.yml, vars/redhat.yml, internal
 
 ## Generated files layout
 
-```
+```text
 (none — this role performs actions, not persistent file configuration)
 Exceptions: /etc/yum.conf (installonly_limit line, RedHat family)
             /var/cache/ansible/<role_name> (success run flag, when success_run_flag is true)
@@ -89,11 +95,7 @@ Exceptions: /etc/yum.conf (installonly_limit line, RedHat family)
 
 | Tag | Scope |
 |-----|-------|
-| `setup` | Distribution support check, OS vars loading, success run flag creation. |
-| `upgrade_hold` | Package hold/unhold policy (apt-mark / yum versionlock). |
-| `upgrade_run` | Pending-updates listing, confirmation prompt, and the actual package upgrade. |
-| `upgrade_clean` | Removal of unneeded/leaf packages after upgrade. |
-| `upgrade_reboot` | Reboot-required detection, confirmation prompt, reboot and wait-for-host-back. |
+| `always` | Entire role — no granular tags exposed yet. |
 
 ## Examples
 
@@ -107,8 +109,7 @@ Default behavior: report pending upgrades without changing anything (upgrade_sim
   gather_facts: true
   roles:
     - role: ansible-system_upgrade # or lotusnoir.base.system_upgrade
-vars: {}
-
+  vars: {}
 ```
 
 Apply all pending upgrades, clean up afterwards, and reboot automatically without any interactive prompt if required — suitable for a scheduled/unattended maintenance window.
@@ -121,13 +122,12 @@ Apply all pending upgrades, clean up afterwards, and reboot automatically withou
   gather_facts: true
   roles:
     - role: ansible-system_upgrade # or lotusnoir.base.system_upgrade
-vars:
+  vars:
     upgrade_simulation: false
     upgrade_pkgs_confirmation: false
     upgrade_reboot_confirmation: false
     upgrade_autoreboot: true
     upgrade_clean: true
-
 ```
 
 Apply upgrades but ask for confirmation before upgrading and before rebooting, while protecting critical packages from being upgraded.
@@ -140,7 +140,7 @@ Apply upgrades but ask for confirmation before upgrading and before rebooting, w
   gather_facts: true
   roles:
     - role: ansible-system_upgrade # or lotusnoir.base.system_upgrade
-vars:
+  vars:
     upgrade_simulation: false
     upgrade_pkgs_confirmation: true
     upgrade_reboot_confirmation: true
@@ -148,7 +148,6 @@ vars:
     upgrade_hold_pkg:
       - openssl*
       - openssh*
-
 ```
 
 Release a previously held package so it gets upgraded again on the next run.
@@ -161,7 +160,7 @@ Release a previously held package so it gets upgraded again on the next run.
   gather_facts: true
   roles:
     - role: ansible-system_upgrade # or lotusnoir.base.system_upgrade
-vars:
+  vars:
     upgrade_simulation: false
     upgrade_unhold_pkg:
       - dbus

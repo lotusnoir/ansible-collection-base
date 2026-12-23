@@ -16,3 +16,9 @@
     - name: Include role
       ansible.builtin.include_role:
         name: ansible-system_modules
+      vars:
+        modules_load:
+          - overlay
+        modules_options:
+          nf_conntrack: |
+            options nf_conntrack hashsize=65536

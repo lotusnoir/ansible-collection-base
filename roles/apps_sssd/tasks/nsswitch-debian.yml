@@ -1,0 +1,30 @@
+---
+- name: "DEBIAN | Configuring nsswitch"
+  ansible.builtin.template:
+    src: nsswitch.conf.j2
+    dest: "/etc/nsswitch.conf"
+    owner: root
+    group: root
+    mode: "0644"
+    backup: true
+  when: sssd_nssswitch_config is defined and sssd_nssswitch_config | length > 0
+  notify: Restart sssd
+
+- name: "DEBIAN13 | Search sudoers line in nsswitch"
+  ansible.builtin.command: grep '^sudoers:' /etc/nsswitch.conf
+  register: __sssd_sudoers
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+# Removed by sudo-debian-13.yml. sudo does not work on Debian 13 with this line if sssd is not running.
+- name: "DEBIAN13 | Add sudoers on nsswitch"
+  ansible.builtin.lineinfile:
+    path: /etc/nsswitch.conf
+    line: "sudoers:        files sss"
+  when:
+    - ansible_facts.distribution_release == 'trixie'
+    - _sssd_sudo | bool
+    - __sssd_sudoers.stdout | length == 0
+    - sssd_svc_start | bool
+    - sssd_conf_domains is defined and sssd_conf_domains | length > 0

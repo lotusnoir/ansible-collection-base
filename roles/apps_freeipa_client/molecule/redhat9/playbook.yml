@@ -10,9 +10,13 @@
       ansible.builtin.setup:
         gather_subset:
           - '!all'
-          - 'distribution'
+          - distribution
 
   tasks:
     - name: Include role
       ansible.builtin.include_role:
         name: ansible-apps_freeipa_client
+      vars:
+        freeipa_client_test_mode: true
+        freeipa_client_domain: "example.test"
+        freeipa_client_server_fqdn: "ipa.example.test"

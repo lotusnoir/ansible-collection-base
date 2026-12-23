@@ -1,0 +1,10 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  gather_subset: ['!all', network]
+  any_errors_fatal: true
+  tasks:
+    - name: Check the LVM tools are installed
+      ansible.builtin.command: 'lvm version'
+      changed_when: false

@@ -1,4 +1,7 @@
 ---
+# Nothing to install before the test
+prerun: false
+
 dependency:
   name: galaxy
   options:
@@ -16,6 +19,7 @@ scenario:
     - prepare
     - converge
     - idempotence
+    - verify
     - destroy
 
 platforms:
@@ -79,6 +83,96 @@ platforms:
       - /sys/fs/cgroup:/sys/fs/cgroup:rw
     groups:
       - python3
+  - name: system-pam-rocky10
+    image: lotusnoir/ansible_molecule_test_images:rocky10
+    pull: false
+    pre_build_image: true
+    cgroupns_mode: host
+    privileged: true
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    groups:
+      - python3
+  - name: system-pam-rocky8
+    image: lotusnoir/ansible_molecule_test_images:rocky8
+    pull: false
+    pre_build_image: true
+    cgroupns_mode: host
+    privileged: true
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    groups:
+      - python3
+  - name: system-pam-rocky9
+    image: lotusnoir/ansible_molecule_test_images:rocky9
+    pull: false
+    pre_build_image: true
+    cgroupns_mode: host
+    privileged: true
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    groups:
+      - python3
+  - name: system-pam-oraclelinux10
+    image: lotusnoir/ansible_molecule_test_images:oraclelinux10
+    pull: false
+    pre_build_image: true
+    cgroupns_mode: host
+    privileged: true
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    groups:
+      - python3
+  - name: system-pam-oraclelinux8
+    image: lotusnoir/ansible_molecule_test_images:oraclelinux8
+    pull: false
+    pre_build_image: true
+    cgroupns_mode: host
+    privileged: true
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    groups:
+      - python3
+  - name: system-pam-oraclelinux9
+    image: lotusnoir/ansible_molecule_test_images:oraclelinux9
+    pull: false
+    pre_build_image: true
+    cgroupns_mode: host
+    privileged: true
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    groups:
+      - python3
+  - name: system-pam-redhat10
+    image: lotusnoir/ansible_molecule_test_images:redhat10
+    pull: false
+    pre_build_image: true
+    cgroupns_mode: host
+    privileged: true
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    groups:
+      - python3
+  - name: system-pam-redhat8
+    image: lotusnoir/ansible_molecule_test_images:redhat8
+    pull: false
+    pre_build_image: true
+    cgroupns_mode: host
+    privileged: true
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    groups:
+      - python3
+  - name: system-pam-redhat9
+    image: lotusnoir/ansible_molecule_test_images:redhat9
+    pull: false
+    pre_build_image: true
+    cgroupns_mode: host
+    privileged: true
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    groups:
+      - python3
 
 provisioner:
   name: ansible
@@ -91,6 +185,7 @@ provisioner:
       callbacks_enabled: timer, profile_tasks, profile_roles
       verbosity: 3
       forks: 20
+      pipelining: true
       host_key_checking: false
     ssh_connection:
       pipelining: true
@@ -103,13 +198,6 @@ provisioner:
     group_vars:
       python3:
         ansible_python_interpreter: /usr/bin/python3
-    host_vars:
-      bullseye:
-        ansible_python_interpreter: "/usr/bin/python3.9"
-      bookworm:
-        ansible_python_interpreter: "/usr/bin/python3.9"
-      trixie:
-        ansible_python_interpreter: "/usr/bin/python3.9"
 
 verifier:
   name: ansible

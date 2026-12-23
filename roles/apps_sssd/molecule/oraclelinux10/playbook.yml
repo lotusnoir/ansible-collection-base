@@ -17,6 +17,9 @@
       ansible.builtin.include_role:
         name: ansible-apps_sssd
       vars:
+        sssd_conf_sssd: |
+          services = nss, pam, sudo
+          domains = ldap1, local
         sssd_conf_domains:
           - name: ldap1
             content: |
@@ -25,3 +28,9 @@
               access_provider = ldap
               ldap_uri = ldap://localhost
               ldap_search_base = dc=example,dc=test
+              ldap_access_filter = objectClass=posixAccount
+          - name: local
+            content: |
+              id_provider = proxy
+              proxy_lib_name = files
+              proxy_pam_target = sssd-shadowutils

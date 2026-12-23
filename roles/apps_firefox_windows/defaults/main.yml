@@ -1,2 +1,6 @@
 ---
 firefox_url: "https://download-installer.cdn.mozilla.net/pub/firefox/releases/146.0.1/win64/fr/Firefox%20Setup%20146.0.1.msi"
+# The version installed is read in firefox_url, even with a local file
+firefox_install_origin: internet  # or local
+# if firefox_install_origin: local, file on the controller
+firefox_local_files: "~/Downloads/shared-files/{{ role_path | basename }}/{{ firefox_url | basename | urldecode }}"

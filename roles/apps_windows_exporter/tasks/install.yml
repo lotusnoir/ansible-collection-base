@@ -4,7 +4,7 @@
     path: '{{ windows_exporter_install_dir }}\windows_exporter.exe'
   register: windows_exporter_is_installed
 
-# Output is "windows_exporter, version 0.22.0 (branch: HEAD, revision: ...)"
+# Output is "windows_exporter, version 0.32.2 (branch: HEAD, revision: ...)"
 - name: "Gather installed windows_exporter version"
   ansible.windows.win_command: '"{{ windows_exporter_install_dir }}\windows_exporter.exe" --version'
   register: __windows_exporter_current
@@ -62,12 +62,14 @@
         - __windows_exporter_version_ok | bool
         - not __windows_exporter_config_ok | bool
 
+    # TEXTFILE_DIR was renamed TEXTFILE_DIRS, the MSI ignores the one it does not know
     - name: "Install windows_exporter package"
       ansible.windows.win_package:
         path: "{{ __windows_exporter_msi }}"
         arguments: >-
           ENABLED_COLLECTORS="{{ windows_exporter_enabled_collectors }}"
           TEXTFILE_DIR="C:\custom_metrics"
+          TEXTFILE_DIRS="C:\custom_metrics"
           LISTEN_PORT="{{ windows_exporter_listen_port }}"
         state: present
 

@@ -18,6 +18,7 @@ Installs NSSM (Non-Sucking Service Manager) on Windows, a tool wrapping any exec
 Downloads the NSSM archive, checks its SHA1 and copies the win64 `nssm.exe` in `C:\Windows\System32`, when it is missing or older than `nssm_version`.
 
 ## Requirements
+
 - Collections `ansible.windows` and `community.windows`
 
 ## Supported platforms
@@ -30,6 +31,13 @@ Downloads the NSSM archive, checks its SHA1 and copies the win64 `nssm.exe` in `
 
 See [variables](/defaults/main.yml) for the full list with raw defaults.
 
+### Source of the files
+
+| Variable | Default | Description |
+|----------|---------|--------------|
+| `nssm_install_origin` | `internet` | `internet`: download, `local`: copy the file from the controller. |
+| `nssm_local_files` | see defaults | File on the controller, used when `nssm_install_origin` is `local`. Its checksum is not verified. |
+
 ### Install
 
 | Variable | Default | Description |
@@ -37,7 +45,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 | `nssm_version` | `2.24` | Version to install. |
 | `nssm_pkg_name` | `nssm-<version>.zip` | Archive name. |
 | `nssm_zip_url` | `https://nssm.cc/release/<nssm_pkg_name>` | URL of the archive. Pre-releases are under `https://nssm.cc/ci/`. |
-| `nssm_checksum` | SHA1 of the 2.24 archive, else empty | SHA1 published on https://nssm.cc/download, to set together with another version. Not checked when empty. |
+| `nssm_checksum` | SHA1 of the 2.24 archive, else empty | SHA1 published on <https://nssm.cc/download>, to set together with another version. Not checked when empty. |
 
 ### Notes
 
@@ -54,7 +62,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 ## Generated files layout
 
-```
+```text
 C:\Windows\System32\nssm.exe
 
 ```

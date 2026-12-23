@@ -18,7 +18,18 @@ Configures system locales (installed language packs, generated locales, default 
 Supports Ubuntu (focal, jammy, noble, resolute), Debian (buster, bullseye, bookworm, trixie), Rocky/OracleLinux/RedHat (8, 9, 10). RHEL/Rocky/OracleLinux 7 is excluded from the localectl-based tasks (requires a modern systemd). Two independent targets: locale management (install/remove language packs, generate locales, set default LANG/LC_*) and console keyboard layout.
 
 ## Requirements
+
 - community.general collection (locale_gen module, Debian/Ubuntu only)
+
+## Supported platforms
+
+| OS | Versions |
+|----|----------|
+| Ubuntu | jammy, noble, resolute |
+| Debian | bullseye, bookworm, trixie |
+| Rocky | 8, 9, 10 |
+| OracleLinux | 8, 9, 10 |
+| RedHat | 8, 9, 10 |
 
 ## Role variables
 
@@ -65,7 +76,7 @@ locales_dependencies (tzdata, locales) and locales_gen_file (/etc/locale.gen), i
 
 ## Generated files layout
 
-```
+```text
 /etc/locale.gen                                (Debian/Ubuntu, created if missing)
 /etc/default/locale                             (Debian/Ubuntu, if locales_default is set)
 /etc/default/keyboard                           (Debian/Ubuntu, always)
@@ -79,7 +90,7 @@ console keymap (via localectl set-keymap)        (RedHat family, always)
 
 | Tag | Scope |
 |-----|-------|
-| `setup` | Distribution support check, success run flag creation. |
+| `always` | Distribution support check, success run flag creation. |
 | `locales` | Entire install.yml (OS dispatch + flush handlers). |
 | `locales_packages` | Language pack / langpack / glibc-langpack install and removal. |
 | `locales_gen` | Debian/Ubuntu locale-gen generation and /etc/locale.gen file management. |
@@ -105,8 +116,7 @@ Default behavior: only enforce the US keyboard layout, locales untouched.
   gather_facts: true
   roles:
     - role: ansible-system_locales # or lotusnoir.base.system_locales
-vars: {}
-
+  vars: {}
 ```
 
 Install and set French as the default locale, with an azerty keyboard layout.
@@ -119,7 +129,7 @@ Install and set French as the default locale, with an azerty keyboard layout.
   gather_facts: true
   roles:
     - role: ansible-system_locales # or lotusnoir.base.system_locales
-vars:
+  vars:
     locales_present:
       - fr_FR.UTF-8
     locales_default:
@@ -127,7 +137,6 @@ vars:
       lc_time: fr_FR.UTF-8
     locales_keyboard_layout: fr
     locales_keyboard_model: pc105
-
 ```
 
 Keep a US default but make a few additional locales available for users/applications, removing an old one no longer needed.
@@ -140,7 +149,7 @@ Keep a US default but make a few additional locales available for users/applicat
   gather_facts: true
   roles:
     - role: ansible-system_locales # or lotusnoir.base.system_locales
-vars:
+  vars:
     locales_present:
       - en_US.UTF-8
       - fr_FR.UTF-8
@@ -149,7 +158,6 @@ vars:
       - es_ES.UTF-8
     locales_default:
       lang: en_US.UTF-8
-
 ```
 
 Generate only the POSIX C.UTF-8 locale (no language pack involved) for a minimal/non-interactive server.
@@ -162,7 +170,7 @@ Generate only the POSIX C.UTF-8 locale (no language pack involved) for a minimal
   gather_facts: true
   roles:
     - role: ansible-system_locales # or lotusnoir.base.system_locales
-vars:
+  vars:
     locales_present:
       - C.UTF-8
     locales_default:

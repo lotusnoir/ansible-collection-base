@@ -8,8 +8,3 @@
   ansible.builtin.service:
     name: sshd
     state: restarted
-
-- name: "Rebuild initramfs"
-  ansible.builtin.command: dracut -f
-  changed_when: false
-  listen: Rebuild initramfs

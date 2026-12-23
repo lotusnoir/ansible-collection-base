@@ -2,6 +2,7 @@
 - name: Verify
   hosts: all
   gather_facts: true
+  gather_subset: ['!all', network]
   any_errors_fatal: true
   tasks:
     - name: Collect services as facts

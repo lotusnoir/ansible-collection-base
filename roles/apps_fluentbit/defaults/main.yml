@@ -7,14 +7,21 @@ fluentbit_start_service: true
 ### SRC install
 fluentbit_install_dir: "/opt/fluent-bit"
 fluentbit_bin_name: "fluent-bit"
-# fluentbit_install_origin: internet  # or internet
-# fluentbit_dl_executor: host  # or localhost
-fluentbit_version: "4.0.4"  # or latest
-# fluentbit_distrib: "linux"
-# fluentbit_arch: "amd64"
-# fluentbit_pkg_name: "v{{ fluentbit_version }}.tar.gz"
-# fluentbit_dl_url: "https://github.com/fluent/fluent-bit/archive/{{ fluentbit_pkg_name }}"
-# fluentbit_temp_dir: "/tmp"
+fluentbit_version: "5.2.2"
+fluentbit_pkg_name: "v{{ fluentbit_version }}.tar.gz"
+fluentbit_dl_url: "https://github.com/fluent/fluent-bit/archive/{{ fluentbit_pkg_name }}"
+fluentbit_install_origin: internet  # or local
+# if fluentbit_install_origin: local, file on the controller
+fluentbit_local_files: "~/Downloads/shared-files/{{ role_path | basename }}/{{ fluentbit_pkg_name }}"
+
+### Repo install
+# Debian family
+fluentbit_repository_key: "https://packages.fluentbit.io/fluentbit.key"
+fluentbit_repository: >-
+  deb [signed-by={{ _fluentbit_repository_keyring }}] https://packages.fluentbit.io/{{ ansible_facts.distribution | lower }}/{{ ansible_facts.distribution_release }} {{ ansible_facts.distribution_release }} main
+fluentbit_repository_file: "fluentbit"
+# RedHat family
+fluentbit_repository_rpm_url: "https://packages.fluentbit.io/centos/$releasever/"
 
 ### Config
 fluentbit_config_dir: "/etc/fluent-bit"

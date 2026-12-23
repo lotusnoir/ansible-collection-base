@@ -4,15 +4,14 @@
     - nfs_mount is defined
     - nfs_mount | length > 0
   block:
-    - name: "Install nfs-common package"
+    - name: "Install the NFS client"
       ansible.builtin.package:
-        name: "nfs-common"
+        name: "{{ 'nfs-common' if ansible_facts.os_family == 'Debian' else 'nfs-utils' }}"
         state: present
       register: __pkg_result
       retries: 12
       delay: 10
       until: __pkg_result is success
-      when: ansible_facts.distribution == "Debian"
 
     # - name: "Find mount point on fstab"
     #   ansible.builtin.command: "cat /etc/fstab"

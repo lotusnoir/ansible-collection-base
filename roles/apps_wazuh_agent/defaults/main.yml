@@ -1,6 +1,9 @@
 ---
 ### Deploy vars
 wazuh_version: "4.x"
+# Repository and its key, or those of a mirror
+wazuh_repository_url: "https://packages.wazuh.com"
+wazuh_repository_key_url: "{{ wazuh_repository_url }}/key/GPG-KEY-WAZUH"
 wazuh_manager_ip: "1.2.3.4"
 # Debian family only, replaces the official repository and its key
 # wazuh_repository: "deb [signed-by=/etc/apt/keyrings/custom.asc] http://customrepo/xxx stable main"

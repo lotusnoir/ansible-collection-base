@@ -5,6 +5,20 @@
     state: present
   when: pam_hardening_packages | default([]) | length > 0
 
+### RedHat only : sortir authselect du jeu AVANT toute modification de system-auth/password-auth
+- name: Check if system-auth is still managed by authselect (symlink)
+  ansible.builtin.stat:
+    path: /etc/pam.d/system-auth
+  register: _pam_system_auth_stat
+  when: ansible_facts.os_family == "RedHat"
+
+- name: Opt-out of authselect management
+  ansible.builtin.command: authselect opt-out
+  when:
+    - ansible_facts.os_family == "RedHat"
+    - _pam_system_auth_stat.stat.islnk | default(false)
+  changed_when: true
+
 - name: Deploy faillock.conf
   ansible.builtin.template:
     src: faillock.conf.j2
@@ -31,28 +45,24 @@
   ansible.builtin.include_tasks: deploy.yml
   when: pam_reuse_existing
 
-### Chemin B : remplacement total maîtrisé
+### Chemin B : remplacement total maîtrisé (générique, basé sur pam_services)
 - name: "Fail early if base stack is empty (safety guard, replace mode)"
   ansible.builtin.fail:
-    msg: "pam_base_{{ item }} est vide : écrire ce fichier romprait l'authentification."
+    msg: "pam_base_{{ item | replace('-', '_') }} est vide : écrire ce fichier romprait l'authentification."
   when:
     - not pam_reuse_existing
-    - (vars['pam_base_' + item] | default([])) | length == 0
-  loop:
-    - account
-    - auth
-    - password
+    - (vars['pam_base_' + (item | replace('-', '_'))] | default([])) | length == 0
+  loop: "{{ pam_services }}"
 
 - name: "Déployer les fichiers PAM (remplacement total)"
   ansible.builtin.template:
-    src: "{{ item }}.j2"
+    src: pam_base_file.j2
     dest: "/etc/pam.d/{{ item }}"
     owner: root
     group: root
     mode: "0644"
     backup: "{{ pam_backup }}"
-  loop:
-    - common-account
-    - common-auth
-    - common-password
+  vars:
+    pam_base_lines: "{{ vars['pam_base_' + (item | replace('-', '_'))] | default([]) }}"
+  loop: "{{ pam_services }}"
   when: not pam_reuse_existing

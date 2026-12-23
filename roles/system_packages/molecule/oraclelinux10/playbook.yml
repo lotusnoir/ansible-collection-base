@@ -3,24 +3,42 @@
   hosts: all
   become: true
   any_errors_fatal: true
+  gather_facts: false
 
-  vars:
-    packages_install_epel_repo: true
-    package_repo_yum_cleanup: true
-    packages_common:
-      - bash-completion
-    packages_family_debian:
-      - locate
-    packages_family_redhat:
-      - yum-utils
-    packages_distrib_debian:
-      - vim
-    packages_distrib_centos_7:
-      - redhat-lsb-core
-    packages_distrib_oraclelinux_7:
-      - redhat-lsb-core
+  pre_tasks:
+    - name: Get minimal facts
+      ansible.builtin.setup:
+        gather_subset:
+          - '!all'
+          - 'distribution'
+
+    # The test images have no package list. Here and not in prepare.yml, which would be one more playbook to start
+    - name: Update apt cache
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 600
+      register: __apt_update
+      until: __apt_update is succeeded
+      retries: 3
+      delay: 10
+      changed_when: false
+      when: ansible_facts.os_family == 'Debian'
 
   tasks:
     - name: Include role
       ansible.builtin.include_role:
         name: ansible-system_packages
+      vars:
+        package_repo_yum_cleanup: true
+        packages_common:
+          - bash-completion
+        packages_family_debian:
+          - locate
+        packages_family_redhat:
+          - yum-utils
+        packages_distrib_debian:
+          - vim
+        packages_distrib_centos_7:
+          - redhat-lsb-core
+        packages_distrib_oraclelinux_7:
+          - redhat-lsb-core

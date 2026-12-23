@@ -30,7 +30,7 @@
       block:
         - name: Get latest release version
           ansible.windows.win_uri:
-            url: https://github.com/PowerShell/Win32-OpenSSH/releases/latest
+            url: "{{ openssh_windows_releases_url }}/latest"
             follow_redirects: safe
             method: HEAD
           register: pri_openssh_latest_redirect
@@ -42,7 +42,7 @@
     - name: Build download link from latest version
       ansible.builtin.set_fact:
         openssh_windows_url: >-
-          https://github.com/PowerShell/Win32-OpenSSH/releases/download/{{ openssh_windows_version }}/OpenSSH-Win{{ openssh_windows_architecture }}.zip
+          {{ openssh_windows_releases_url }}/download/{{ openssh_windows_version }}/OpenSSH-Win{{ openssh_windows_architecture }}.zip
 
 - name: Download the Win32-OpenSSH zip
   ansible.windows.win_get_url:

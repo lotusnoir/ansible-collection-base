@@ -3,8 +3,23 @@
   hosts: all
   become: true
   any_errors_fatal: true
+  gather_facts: false
+
+  pre_tasks:
+    - name: Get minimal facts
+      ansible.builtin.setup:
+        gather_subset:
+          - '!all'
+          - 'distribution'
 
   tasks:
     - name: Include role
       ansible.builtin.include_role:
         name: ansible-system_toolkit
+      vars:
+        toolkit_create_dirs:
+          - path: /opt/molecule
+            mode: '0750'
+        toolkit_run_commands:
+          - cmd: echo ok > result
+            chdir: /opt/molecule

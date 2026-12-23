@@ -1,7 +1,7 @@
 ---
 - name: "Add Redhat tasks"
   ansible.builtin.include_tasks: setup-Redhat.yml
-  when: ansible_facts.os_family == 'Redhat' or ansible_facts.os_family == 'Rocky'
+  when: ansible_facts.os_family == 'RedHat'
 
 - name: "Add Debian tasks"
   ansible.builtin.include_tasks: setup-Debian.yml

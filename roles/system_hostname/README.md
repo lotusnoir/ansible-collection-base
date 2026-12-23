@@ -21,6 +21,16 @@ Supports Ubuntu (focal, jammy, noble, resolute), Debian (buster, bullseye, bookw
 
 none
 
+## Supported platforms
+
+| OS | Versions |
+|----|----------|
+| Ubuntu | jammy, noble, resolute |
+| Debian | bullseye, bookworm, trixie |
+| Rocky | 8, 9, 10 |
+| OracleLinux | 8, 9, 10 |
+| RedHat | 8, 9, 10 |
+
 ## Role variables
 
 See [variables](/defaults/main.yml) for the full list with raw defaults.
@@ -38,7 +48,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 | Variable | Default | Description |
 |----------|---------|--------------|
 | `hostname_hosts_file` | `/etc/hosts` | Path of the hosts file to manage. |
-| `hostname_base_content` | `127.0.0.1 localhost` + a line mapping `{{ ansible_default_ipv4.address }}` to `{{ ansible_fqdn }}` / `{{ inventory_hostname }}` | Main block rendered at the top of the hosts file. |
+| `hostname_base_content` | `127.0.0.1 localhost` + a line mapping `{{ ansible_facts.default_ipv4.address }}` to `{{ ansible_facts.fqdn }}` / `{{ inventory_hostname }}` | Main block rendered at the top of the hosts file. |
 | `hostname_extra_content` | `""` | Additional free-form lines appended after the base content (e.g. extra static host entries). |
 | `hostname_ipv6_default_content` | `true` | Append the standard IPv6 localhost/multicast lines (`ip6-localhost`, `ip6-loopback`, `ip6-localnet`, `ip6-mcastprefix`, `ip6-allnodes`, `ip6-allrouters`, `ip6-allhosts`). |
 
@@ -46,7 +56,7 @@ No OS-specific internal variables are loaded for this role (no `vars/*.yml` file
 
 ### Notes
 
-> The role refuses to run on unsupported distributions/versions: `tasks/check.yml` asserts the distribution and version against `meta/main.yml` `galaxy_info.platforms`, and ends the play on that host (`meta: end_host`) instead of failing hard if unsupported.
+> The role is skipped on unsupported distributions/versions: `tasks/check.yml` compares them with `meta/main.yml` `galaxy_info.platforms`; nothing fails and the rest of the play continues.
 >
 > Service restarts only happen if the hostname actually changed (`_newname.changed`) AND the service is present on the host (checked via `service_facts`) AND `hostname_restart_services` is non-empty.
 >
@@ -55,7 +65,7 @@ No OS-specific internal variables are loaded for this role (no `vars/*.yml` file
 
 ## Generated files layout
 
-```
+```text
 /etc/hosts                              (rendered from hosts.j2, backup kept)
 /var/cache/ansible/<role_name>          (success run flag, Debian/RedHat only, when success_run_flag is true)
 
@@ -78,14 +88,7 @@ Default usage: sets hostname from inventory_hostname and a standard /etc/hosts.
   become_method: sudo
   gather_facts: true
   roles:
-    - role: ansible-system_hostname # or lotusnoir.base.system_hostname
-- hosts: system_hostname
-    become: true
-    become_method: sudo
-    gather_facts: true
-    roles:
-      - role: ansible-system_hostname
-
+    - role: ansible-system_hostname
 ```
 
 Custom hostname, extra static entries, and service restart on change.
@@ -98,13 +101,12 @@ Custom hostname, extra static entries, and service restart on change.
   gather_facts: true
   roles:
     - role: ansible-system_hostname # or lotusnoir.base.system_hostname
-vars:
+  vars:
     hostname_value: "web01.example.com"
     hostname_extra_content: |
       10.0.0.5   db01.internal db01
     hostname_restart_services:
       - rsyslog
-
 ```
 
 Force dbus to be installed/started before setting the hostname (common need on minimal/container images).
@@ -117,7 +119,7 @@ Force dbus to be installed/started before setting the hostname (common need on m
   gather_facts: true
   roles:
     - role: ansible-system_hostname # or lotusnoir.base.system_hostname
-vars:
+  vars:
     hostname_ensure_dbus: true
 ```
 

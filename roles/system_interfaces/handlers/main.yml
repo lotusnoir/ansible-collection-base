@@ -118,60 +118,53 @@
 - name: Bounce networkmanager devices
   become: true
   changed_when: false
-  ansible.builtin.command: >
-    nohup bash -c "
-    nmcli connection reload
+  ansible.builtin.command:
+    argv:
+      - nohup
+      - bash
+      - -c
+      - |
+        returncode=0
+        nmcli connection reload
 
-    returncode=0
+        # Bring connections down (reverse order)
+        for interface in {{ all_interfaces_changed | reverse | join(' ') }}; do
+          nmcli connection down "$interface"
+        done
 
-    # Bring connections down (reverse order)
-    {% for interface in all_interfaces_changed | reverse %}
-    nmcli connection down {{ interface }}
-    {% endfor %}
+        # Bring connections up
+        for interface in {{ all_interfaces_changed | join(' ') }}; do
+          if ! nmcli connection up "$interface"; then
+            echo "Failed to bring up interface $interface"
+            returncode=1
+          fi
+        done
 
-    # Bring connections up
-    {% for interface in all_interfaces_changed %}
-    if ! nmcli connection up {{ interface }}; then
-      echo 'Failed to bring up interface {{ interface }}'
-      returncode=1
-    fi
-    {% endfor %}
+        echo "Waiting for interfaces to become active and have a connected carrier"
+        for i in {1..20}; do
+          all_connected=true
+          for interface in {{ all_interfaces_changed | join(' ') }}; do
+            allowed_states='^UP$'
+            if [[ "$interface" == *dummy* ]]; then
+              allowed_states='^(UNKNOWN|UP)$'
+            fi
+            nm_state=$(nmcli -g GENERAL.STATE device show "$interface")
+            link_state=$(ip -o link show "$interface" | grep -oP '(?<= state )\S+')
+            if [[ "$nm_state" != "100 "* || ! "$link_state" =~ $allowed_states ]]; then
+              all_connected=false
+              if [ "$i" -eq 20 ]; then
+                echo "Interface $interface failed to become active: nm_state=$nm_state link_state=$link_state"
+                returncode=1
+              fi
+            fi
+          done
+          if $all_connected; then
+            break
+          fi
+          sleep 2
+        done
 
-    echo 'Waiting for interfaces to become active and have a connected carrier'
-
-    for i in {1..20}; do
-      all_connected=true
-
-      {% for interface in all_interfaces_changed %}
-
-      if [[ '{{ interface }}' == *dummy* ]]; then
-        allowed_states='UNKNOWN|UP'
-      else
-        allowed_states='UP'
-      fi
-
-      nm_state=\$(nmcli -t -f DEVICE,STATE device status | awk -F: '\$1==\"{{ interface }}\" {print \$2}')
-      link_state=\$(ip -o link show '{{ interface }}' | awk '{for(i=1;i<=NF;i++) if(\$i==\"state\") print \$(i+1)}')
-
-      if [[ \"\$nm_state\" != \"connected\" || ! \"\$link_state\" =~ \$allowed_states ]]; then
-        all_connected=false
-        if [ \$i -eq 20 ]; then
-          echo 'Interface {{ interface }} failed to become active and have a connected carrier'
-          echo \"nm_state=\$nm_state link_state=\$link_state allowed=\$allowed_states\"
-          returncode=1
-        fi
-      fi
-
-      {% endfor %}
-
-      if \$all_connected; then
-        break
-      fi
-
-      sleep 2
-    done
-
-    exit \$returncode"
+        exit $returncode
   vars:
     ether_vlan_interfaces_changed: >
       {{ ether_interfaces_changed | select('match', vlan_interface_regex) | list }}
@@ -191,7 +184,7 @@
   listen: Bounce network devices
   when:
     - interfaces_use_networkmanager
-    - interfaces_skip_handlers | default("false") == "false"
+    - not (interfaces_skip_handlers | default(false) | bool)
   notify:
     - Gather facts
     - Check active Ethernet interface state
@@ -255,7 +248,7 @@
     all_interfaces_changed: "{{ all_interfaces_changed_map[ansible_facts.os_family] }}"
   when:
     - not interfaces_use_networkmanager
-    - interfaces_skip_handlers | default("false") == "false"
+    - not (interfaces_skip_handlers | default(false) | bool)
   notify:
     - Pause to wait for interfaces to become active
     - Gather facts
@@ -280,7 +273,7 @@
   with_items: "{{ interfaces_ether_interfaces }}"
   when: ether_check.diff
   vars:
-    ether_check: "{{ item | ether_check }}"
+    ether_check: "{{ item | lotusnoir.base.ether_check }}"
 
 - name: Check active bond interface state
   ansible.builtin.fail:
@@ -288,7 +281,7 @@
   with_items: "{{ interfaces_bond_interfaces }}"
   when: bond_check.diff
   vars:
-    bond_check: "{{ item | bond_check }}"
+    bond_check: "{{ item | lotusnoir.base.bond_check }}"
 
 - name: Check active bridge interface state
   ansible.builtin.fail:
@@ -296,4 +289,4 @@
   with_items: "{{ interfaces_bridge_interfaces }}"
   when: bridge_check.diff
   vars:
-    bridge_check: "{{ item | bridge_check }}"
+    bridge_check: "{{ item | lotusnoir.base.bridge_check }}"

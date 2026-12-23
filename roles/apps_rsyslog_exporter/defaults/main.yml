@@ -8,7 +8,7 @@ rsyslog_exporter_install_force: false
 rsyslog_exporter_install_dir: "/usr/local/bin"
 rsyslog_exporter_bin_name: "rsyslog_exporter"
 
-rsyslog_exporter_version: "1.1.0"  # or latest
+rsyslog_exporter_version: "1.2.0"  # or latest
 # Upstream renamed its archives in 1.2.0: rsyslog_exporter_1.1.0_Linux_x86_64, then rsyslog_exporter-1.2.0.linux-amd64
 rsyslog_exporter_distrib: "{{ 'linux' if _rsyslog_exporter_new_naming else 'Linux' }}"
 rsyslog_exporter_arch: "{{ _rsyslog_exporter_arch }}"

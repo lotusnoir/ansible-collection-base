@@ -1,0 +1,10 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  gather_subset: ['!all', network]
+  any_errors_fatal: true
+  tasks:
+    - name: Check the packages are installed
+      ansible.builtin.command: '{{ ''dpkg -s bash-completion'' if ansible_facts.os_family == ''Debian'' else ''rpm -q bash-completion'' }}'
+      changed_when: false

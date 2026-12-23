@@ -18,6 +18,7 @@ Install and configure [rsyslog_exporter](https://github.com/prometheus-community
 Unlike most Prometheus exporters, `rsyslog_exporter` is not a long-running daemon started by systemd: it is spawned directly by rsyslog itself via the `omprog` output module, receiving `impstats` metrics as JSON over stdin and exposing them on an HTTP endpoint. This role installs the binary from the upstream GitHub release and configures `/etc/rsyslog.d/stats.conf` to wire it up; it does not install or configure rsyslog itself.
 
 ## Requirements
+
 - rsyslog must already be installed and running (see `lotusnoir.apps_rsyslog`)
 - Outbound HTTPS access to github.com and api.github.com (or a local copy of the release tarball, see `rsyslog_exporter_install_origin: local`)
 - `tar` (installed automatically by the role if missing)
@@ -52,7 +53,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 | Variable | Default | Description |
 |----------|---------|--------------|
-| `rsyslog_exporter_version` | `1.1.0` | Version to install, or `latest` to query the GitHub API at runtime. |
+| `rsyslog_exporter_version` | `1.2.0` | Version to install, or `latest` to query the GitHub API at runtime. |
 | `rsyslog_exporter_distrib` | `Linux`, `linux` since 1.2.0 | OS part of the release tarball name. |
 | `rsyslog_exporter_arch` | auto-detected | CPU architecture of the release tarball, from `ansible_facts.architecture` (`x86_64` until 1.1.0, `amd64` since 1.2.0). |
 | `rsyslog_exporter_pkg_name` | computed | Release tarball filename: `rsyslog_exporter_1.1.0_Linux_x86_64.tar.gz`, `rsyslog_exporter-1.2.0.linux-amd64.tar.gz` since 1.2.0. |
@@ -61,7 +62,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 | `rsyslog_exporter_verify_checksum` | `true` | Check the downloaded tarball against `rsyslog_exporter_checksums_url`. The role fails if the checksum is missing or different. A local tarball is not checked. |
 | `rsyslog_exporter_temp_dir` | `/tmp` | Directory in which a temporary directory is created to download and extract the archive. |
 | `rsyslog_exporter_cleanup_tmp` | `true` | Remove the temporary directory after the install. |
-| `rsyslog_exporter_local_files` | `~/Downloads/shared-files/{{ role_path | basename }}/{{ rsyslog_exporter_pkg_name }}` | Path to the local tarball when `rsyslog_exporter_install_origin: local`. |
+| `rsyslog_exporter_local_files` | `~/Downloads/shared-files/{{ role_path \| basename }}/{{ rsyslog_exporter_pkg_name }}` | Path to the local tarball when `rsyslog_exporter_install_origin: local`. |
 
 ### Config
 
@@ -92,7 +93,7 @@ When `rsyslog_exporter_version: latest`, the role queries the GitHub Releases AP
 
 ## Generated files layout
 
-```
+```text
 /etc/rsyslog.d/stats.conf
 /etc/apparmor.d/rsyslog.d/rsyslog_exporter   # if the directory exists
 {{ rsyslog_exporter_install_dir }}/{{ rsyslog_exporter_bin_name }}
@@ -126,7 +127,7 @@ Minimal install on a host that already runs rsyslog.
   roles:
     - role: ansible-apps_rsyslog_exporter # or lotusnoir.base.apps_rsyslog_exporter
   vars:
-    rsyslog_exporter_version: "1.1.0"
+    rsyslog_exporter_version: "1.2.0"
 ```
 
 Install from a locally staged tarball on air-gapped hosts.
@@ -141,7 +142,7 @@ Install from a locally staged tarball on air-gapped hosts.
     - role: ansible-apps_rsyslog_exporter # or lotusnoir.base.apps_rsyslog_exporter
   vars:
     rsyslog_exporter_install_origin: local
-    rsyslog_exporter_local_files: "/opt/offline-pkgs/rsyslog_exporter_1.1.0_Linux_x86_64.tar.gz"
+    rsyslog_exporter_local_files: "/opt/offline-pkgs/rsyslog_exporter-1.2.0.linux-amd64.tar.gz"
 ```
 
 Always track the latest release and expose metrics on a non-default port.

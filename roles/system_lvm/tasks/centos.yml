@@ -13,7 +13,7 @@
 
 - name: Amazon tasks
   ansible.builtin.include_tasks: amazon.yml
-  when: ansible_system_vendor == 'Amazon EC2'
+  when: ansible_facts.system_vendor | default('') == 'Amazon EC2'
 
 - name: Centos | debug lvg
   ansible.builtin.debug:
@@ -51,7 +51,9 @@
   register: scsi_adapters
 
 - name: Centos | scsi adapter matched
-  when: scsi_adapters.matched > 0
+  when:
+    - scsi_adapters.matched > 0
+    - lvm_groups | length > 0
   block:
     - name: Centos | installing sg3_utils
       ansible.builtin.package:

@@ -1,0 +1,38 @@
+---
+- name: Prepare
+  hosts: all
+  gather_facts: true
+  gather_subset: ['!all']
+
+  pre_tasks:
+    - name: Update apt cache.
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 600
+      register: apt_update
+      until: apt_update is succeeded
+      retries: 3
+      delay: 10
+      when: ansible_facts.os_family == 'Debian'
+
+    - name: Create test users
+      ansible.builtin.user:
+        name: "{{ item.name }}"
+        home: "{{ item.home }}"
+        shell: /bin/bash
+      loop:
+        - {name: listed, home: /srv/listed}
+        - {name: found, home: /home/found}
+
+    - name: Remove .bashrc of the listed user
+      ansible.builtin.file:
+        path: /srv/listed/.bashrc
+        state: absent
+
+    - name: Create .bashrc of the found user
+      ansible.builtin.copy:
+        content: "# kept\n"
+        dest: /home/found/.bashrc
+        owner: found
+        group: found
+        mode: "0600"

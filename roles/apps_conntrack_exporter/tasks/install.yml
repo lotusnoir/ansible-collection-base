@@ -31,7 +31,9 @@
 - name: "Warn if the binary is not verified"
   ansible.builtin.debug:
     msg: "No checksum for conntrack_exporter {{ conntrack_exporter_version }}: set conntrack_exporter_checksum to verify the download."
-  when: conntrack_exporter_checksum | length == 0
+  when:
+    - conntrack_exporter_install_origin == 'internet'
+    - conntrack_exporter_checksum | length == 0
 
 # get_url downloads to a temporary file, checks it, then replaces the binary
 - name: "Install conntrack_exporter binary"
@@ -48,10 +50,27 @@
   retries: 3
   delay: 5
   until: __conntrack_exporter_download is success
-  when: >-
-    not conntrack_exporter_bin.stat.exists
-    or 'conntrack_exporter v' ~ conntrack_exporter_version not in __conntrack_exporter_installed.stdout_lines | default([])
-    or conntrack_exporter_force_install | bool
+  when:
+    - conntrack_exporter_install_origin == 'internet'
+    - >-
+      not conntrack_exporter_bin.stat.exists
+      or 'conntrack_exporter v' ~ conntrack_exporter_version not in __conntrack_exporter_installed.stdout_lines | default([])
+      or conntrack_exporter_force_install | bool
+  notify: "Restart conntrack_exporter"
+
+- name: "Copy conntrack_exporter binary from the controller"
+  ansible.builtin.copy:
+    src: "{{ conntrack_exporter_local_files }}"
+    dest: "{{ conntrack_exporter_install_dir }}/conntrack_exporter"
+    owner: root
+    group: root
+    mode: "0755"
+  when:
+    - conntrack_exporter_install_origin == 'local'
+    - >-
+      not conntrack_exporter_bin.stat.exists
+      or 'conntrack_exporter v' ~ conntrack_exporter_version not in __conntrack_exporter_installed.stdout_lines | default([])
+      or conntrack_exporter_force_install | bool
   notify: "Restart conntrack_exporter"
 
 - name: "Create systemd for conntrack_exporter"

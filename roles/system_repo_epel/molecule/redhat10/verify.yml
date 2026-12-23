@@ -1,0 +1,12 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  gather_subset: ['!all', network]
+  any_errors_fatal: true
+  tasks:
+    - name: Check the repository works
+      ansible.builtin.command: 'dnf -q repolist --enabled'
+      register: __check
+      changed_when: false
+      failed_when: "'epel' not in __check.stdout | lower"

@@ -1,8 +1,16 @@
 ---
+# Nothing to install before the test
+prerun: false
+
 dependency:
   name: galaxy
+  options:
+    role-file: requirements.yml
+    requirements-file: ""   # suppress collection install entirely if unsupported by your molecule_plugins version
+
 driver:
   name: docker
+
 scenario:
   name: all
   test_sequence:
@@ -11,22 +19,13 @@ scenario:
     - prepare
     - converge
     - idempotence
-    # - verify
+    - verify
     - destroy
 
 platforms:
-  - name: system-interfaces-alias-ubuntu20
-    image: lotusnoir/ansible_molecule_test_images:ubuntu20
-    pre_build_image: true
-    cgroupns_mode: host
-    privileged: true
-    capabilities: ["NET_ADMIN"]
-    volumes:
-      - /sys/fs/cgroup:/sys/fs/cgroup:rw
-    groups:
-      - python3
   - name: system-interfaces-alias-ubuntu22
     image: lotusnoir/ansible_molecule_test_images:ubuntu22
+    pull: false
     pre_build_image: true
     cgroupns_mode: host
     privileged: true
@@ -36,6 +35,7 @@ platforms:
       - python3
   - name: system-interfaces-alias-ubuntu24
     image: lotusnoir/ansible_molecule_test_images:ubuntu24
+    pull: false
     pre_build_image: true
     cgroupns_mode: host
     privileged: true
@@ -45,6 +45,7 @@ platforms:
       - python3
   - name: system-interfaces-alias-ubuntu26
     image: lotusnoir/ansible_molecule_test_images:ubuntu26
+    pull: false
     pre_build_image: true
     cgroupns_mode: host
     privileged: true
@@ -54,6 +55,7 @@ platforms:
       - python3
   - name: system-interfaces-alias-debian12
     image: lotusnoir/ansible_molecule_test_images:debian12
+    pull: false
     pre_build_image: true
     cgroupns_mode: host
     privileged: true
@@ -63,15 +65,7 @@ platforms:
       - python3
   - name: system-interfaces-alias-debian11
     image: lotusnoir/ansible_molecule_test_images:debian11
-    pre_build_image: true
-    cgroupns_mode: host
-    privileged: true
-    volumes:
-      - /sys/fs/cgroup:/sys/fs/cgroup:rw
-    groups:
-      - python3
-  - name: system-interfaces-alias-debian10
-    image: lotusnoir/ansible_molecule_test_images:debian10
+    pull: false
     pre_build_image: true
     cgroupns_mode: host
     privileged: true
@@ -81,6 +75,7 @@ platforms:
       - python3
   - name: system-interfaces-alias-debian13
     image: lotusnoir/ansible_molecule_test_images:debian13
+    pull: false
     pre_build_image: true
     cgroupns_mode: host
     privileged: true
@@ -90,6 +85,7 @@ platforms:
       - python3
   - name: system-interfaces-alias-rocky10
     image: lotusnoir/ansible_molecule_test_images:rocky10
+    pull: false
     pre_build_image: true
     cgroupns_mode: host
     privileged: true
@@ -99,6 +95,7 @@ platforms:
       - python3
   - name: system-interfaces-alias-rocky8
     image: lotusnoir/ansible_molecule_test_images:rocky8
+    pull: false
     pre_build_image: true
     cgroupns_mode: host
     privileged: true
@@ -108,6 +105,7 @@ platforms:
       - python3
   - name: system-interfaces-alias-rocky9
     image: lotusnoir/ansible_molecule_test_images:rocky9
+    pull: false
     pre_build_image: true
     cgroupns_mode: host
     privileged: true
@@ -117,6 +115,7 @@ platforms:
       - python3
   - name: system-interfaces-alias-oraclelinux10
     image: lotusnoir/ansible_molecule_test_images:oraclelinux10
+    pull: false
     pre_build_image: true
     cgroupns_mode: host
     privileged: true
@@ -126,6 +125,7 @@ platforms:
       - python3
   - name: system-interfaces-alias-oraclelinux8
     image: lotusnoir/ansible_molecule_test_images:oraclelinux8
+    pull: false
     pre_build_image: true
     cgroupns_mode: host
     privileged: true
@@ -135,6 +135,37 @@ platforms:
       - python3
   - name: system-interfaces-alias-oraclelinux9
     image: lotusnoir/ansible_molecule_test_images:oraclelinux9
+    pull: false
+    pre_build_image: true
+    cgroupns_mode: host
+    privileged: true
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    groups:
+      - python3
+  - name: system-interfaces-alias-redhat10
+    image: lotusnoir/ansible_molecule_test_images:redhat10
+    pull: false
+    pre_build_image: true
+    cgroupns_mode: host
+    privileged: true
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    groups:
+      - python3
+  - name: system-interfaces-alias-redhat8
+    image: lotusnoir/ansible_molecule_test_images:redhat8
+    pull: false
+    pre_build_image: true
+    cgroupns_mode: host
+    privileged: true
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    groups:
+      - python3
+  - name: system-interfaces-alias-redhat9
+    image: lotusnoir/ansible_molecule_test_images:redhat9
+    pull: false
     pre_build_image: true
     cgroupns_mode: host
     privileged: true
@@ -154,6 +185,7 @@ provisioner:
       callbacks_enabled: timer, profile_tasks, profile_roles
       verbosity: 3
       forks: 20
+      pipelining: true
       host_key_checking: false
     ssh_connection:
       pipelining: true
@@ -166,13 +198,6 @@ provisioner:
     group_vars:
       python3:
         ansible_python_interpreter: /usr/bin/python3
-    host_vars:
-      bullseye:
-        ansible_python_interpreter: "/usr/bin/python3.9"
-      bookworm:
-        ansible_python_interpreter: "/usr/bin/python3.9"
-      trixie:
-        ansible_python_interpreter: "/usr/bin/python3.9"
 
 verifier:
   name: ansible

@@ -14,6 +14,14 @@
     dest: '{{ salt_minion_temp_dir }}/{{ salt_minion_tgz }}'
     timeout: '60'
     mode: '0644'
+  when: salt_minion_install_origin == 'internet'
+
+- name: "Copy salt sources from the controller"
+  ansible.builtin.copy:
+    src: '{{ salt_minion_local_files }}'
+    dest: '{{ salt_minion_temp_dir }}/{{ salt_minion_tgz }}'
+    mode: '0644'
+  when: salt_minion_install_origin == 'local'
 
 - name: "Ensure install dir exists"
   ansible.builtin.file:

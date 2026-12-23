@@ -21,6 +21,16 @@ Supports Ubuntu (focal, jammy, noble, resolute), Debian (buster, bullseye, bookw
 
 none
 
+## Supported platforms
+
+| OS | Versions |
+|----|----------|
+| Ubuntu | jammy, noble, resolute |
+| Debian | bullseye, bookworm, trixie |
+| Rocky | 8, 9, 10 |
+| OracleLinux | 8, 9, 10 |
+| RedHat | 8, 9, 10 |
+
 ## Role variables
 
 See [variables](/defaults/main.yml) for the full list with raw defaults.
@@ -54,7 +64,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 ## Generated files layout
 
-```
+```text
 <resolved home>/.ssh/authorized_keys          (one per user in autologin_users, if autologin_config_ssh)
 <resolved home>/*                             (skeleton copy, only if the home directory didn't already exist)
 /etc/sudoers.d/sudo_users                      (single shared file, if autologin_config_sudo)
@@ -66,7 +76,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 | Tag | Scope |
 |-----|-------|
-| `setup` | Distribution support check, success run flag creation. |
+| `always` | Distribution support check, success run flag creation. |
 | `autologin` | Whole install.yml (both SSH and sudo configuration). |
 | `ssh` | SSH authorized_key deployment block only (autologin_config_ssh). |
 | `sudo` | Sudoers.d NOPASSWD deployment block only (autologin_config_sudo). |
@@ -83,11 +93,10 @@ Standard use case: push an SSH key and grant passwordless sudo for a set of admi
   gather_facts: true
   roles:
     - role: ansible-system_autologin # or lotusnoir.base.system_autologin
-vars:
+  vars:
     autologin_users:
       - {name: alice, key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI... alice@laptop"}
       - {name: bob, key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI... bob@laptop"}
-
 ```
 
 Deploy an SSH key for a service/deploy account without granting it sudo.
@@ -100,11 +109,10 @@ Deploy an SSH key for a service/deploy account without granting it sudo.
   gather_facts: true
   roles:
     - role: ansible-system_autologin # or lotusnoir.base.system_autologin
-vars:
+  vars:
     autologin_config_sudo: false
     autologin_users:
       - {name: deploy, key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI... ci@gitlab"}
-
 ```
 
 Grant passwordless sudo to an already-provisioned LDAP user without touching their SSH keys.
@@ -117,7 +125,7 @@ Grant passwordless sudo to an already-provisioned LDAP user without touching the
   gather_facts: true
   roles:
     - role: ansible-system_autologin # or lotusnoir.base.system_autologin
-vars:
+  vars:
     autologin_config_ssh: false
     autologin_users:
       - {name: ldapadmin, key: ""}   # key required by the var structure but unused when autologin_config_ssh is false

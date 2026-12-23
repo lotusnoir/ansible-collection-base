@@ -55,7 +55,7 @@ Internal variables: `_vmwaretools_pkg` (`vars/main.yml`) and `_vmwaretools_svc_n
 
 ## Generated files layout
 
-```
+```text
 /etc/vmware-tools/tools.conf   (when wmwaretools_config is not empty)
 
 ```

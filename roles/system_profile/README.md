@@ -21,6 +21,16 @@ Supports Ubuntu (focal, jammy, noble, resolute), Debian (buster, bullseye, bookw
 
 none
 
+## Supported platforms
+
+| OS | Versions |
+|----|----------|
+| Ubuntu | jammy, noble, resolute |
+| Debian | bullseye, bookworm, trixie |
+| Rocky | 8, 9, 10 |
+| OracleLinux | 8, 9, 10 |
+| RedHat | 8, 9, 10 |
+
 ## Role variables
 
 See [variables](/defaults/main.yml) for the full list with raw defaults.
@@ -42,6 +52,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 | Variable | Default | Description |
 |----------|---------|--------------|
 | `profile_files` | undefined | Glob pattern (e.g. `/home/user/profilefiles/*.sh`) of local files copied as-is into `/etc/profile.d/` with `0755` permissions. |
+| `profile_default_file_mode` | `0640` | Default mode of the files deployed by the role. |
 
 No internal/OS-specific variables are loaded for this role (no `vars/*.yml` files) — only `galaxy_info` from `meta/main.yml` is consumed by the distribution-support check in `tasks/check.yml`.
 
@@ -56,7 +67,7 @@ No internal/OS-specific variables are loaded for this role (no `vars/*.yml` file
 
 ## Generated files layout
 
-```
+```text
 /etc/profile                        (block inserted/updated via blockinfile, when profile_main is set)
 /etc/profile.d/<file>                (one per profile_config entry with state present/absent)
 /etc/profile.d/<file from glob>      (one per file matched by profile_files)
@@ -81,14 +92,7 @@ Default usage — role runs but changes nothing.
   become_method: sudo
   gather_facts: true
   roles:
-    - role: ansible-system_profile # or lotusnoir.base.system_profile
-- hosts: system_profile
-    become: true
-    become_method: sudo
-    gather_facts: true
-    roles:
-      - role: ansible-system_profile
-
+    - role: ansible-system_profile
 ```
 
 Insert a block in /etc/profile and manage two profile.d scripts (one created, one removed).
@@ -101,7 +105,7 @@ Insert a block in /etc/profile and manage two profile.d scripts (one created, on
   gather_facts: true
   roles:
     - role: ansible-system_profile # or lotusnoir.base.system_profile
-vars:
+  vars:
     profile_main: |
       export test=ok
     profile_config:
@@ -112,7 +116,6 @@ vars:
           export no_proxy=localhost,127.0.0.1,{{ ansible_fqdn }}
       - file: test.sh
         state: absent
-
 ```
 
 Copy a set of locally-prepared shell scripts into /etc/profile.d/.
@@ -125,7 +128,7 @@ Copy a set of locally-prepared shell scripts into /etc/profile.d/.
   gather_facts: true
   roles:
     - role: ansible-system_profile # or lotusnoir.base.system_profile
-vars:
+  vars:
     profile_files: "/home/titi/profilefiles/*.sh"
 ```
 

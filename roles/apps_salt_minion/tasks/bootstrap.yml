@@ -30,9 +30,18 @@
       delay: 10
       until: __salt_minion_script is success
       changed_when: false
+      when: salt_minion_install_origin == 'internet'
+
+    - name: "BOOTSTRAP | Copy install script from the controller"
+      ansible.builtin.copy:
+        src: "{{ salt_minion_bootstrap_local_files }}"
+        dest: "{{ __salt_minion_tmp.path }}/bootstrap-salt.sh"
+        mode: '0700'
+      changed_when: false
+      when: salt_minion_install_origin == 'local'
 
     - name: "BOOTSTRAP | Run salt minion install script"
-      ansible.builtin.command: "sh {{ __salt_minion_tmp.path }}/bootstrap-salt.sh stable {{ salt_minion_version }}"
+      ansible.builtin.command: "sh {{ __salt_minion_tmp.path }}/bootstrap-salt.sh {{ salt_minion_bootstrap_options }} stable {{ salt_minion_version }}"
       changed_when: true
       notify: Restart salt-minion
 

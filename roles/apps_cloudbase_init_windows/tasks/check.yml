@@ -1,0 +1,22 @@
+---
+### INCLUDE META
+- name: Include role meta file
+  ansible.builtin.include_vars:
+    file: "{{ role_path }}/meta/main.yml"
+
+### Check supported distribution
+# Never fails and never ends the host: an unsupported distribution only skips this role (see main.yml)
+- name: Test if distrib is supported by role
+  ansible.builtin.set_fact:
+    __apps_cloudbase_init_windows_supported: >-
+      {{ (galaxy_info.platforms
+          | selectattr('name', 'equalto', ansible_facts.distribution)
+          | map(attribute='versions') | flatten
+          | intersect([ansible_facts.distribution_release | default(''), ansible_facts.distribution_major_version | default('')])
+          | length > 0)
+         or (ansible_facts.os_family == 'Windows' and 'Windows' in (galaxy_info.platforms | map(attribute='name'))) }}
+
+- name: Distribution not supported
+  ansible.builtin.debug:
+    msg: "{{ ansible_facts.distribution }} {{ ansible_facts.distribution_major_version }} not supported, role skipped."
+  when: not (__apps_cloudbase_init_windows_supported | bool)

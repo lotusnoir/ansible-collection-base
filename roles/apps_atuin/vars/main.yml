@@ -1,3 +1,0 @@
----
-atuin_client_release_url: "https://github.com/atuinsh/atuin/releases/download/v{{ atuin_client_version }}"
-atuin_client_artifact: "atuin-{{ ansible_facts.architecture }}-unknown-linux-{{ atuin_client_libc_variant }}.tar.gz"

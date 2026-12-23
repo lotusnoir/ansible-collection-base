@@ -1,0 +1,59 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  gather_subset: ['!all', network]
+  any_errors_fatal: true
+  tasks:
+    - name: Check configuration
+      ansible.builtin.command: sssctl config-check
+      changed_when: false
+
+    # Only installed on the RedHat family; it creates the home directories
+    - name: Check oddjobd stays running
+      ansible.builtin.shell: |
+        set -e
+        [ -e /usr/lib/systemd/system/oddjobd.service ] || exit 0
+        sleep 2
+        systemctl is-active oddjobd
+      changed_when: false
+
+    - name: Get a user from sssd
+      ansible.builtin.command: getent -s sss passwd sssduser
+      register: __sssd_user
+      changed_when: false
+      retries: 10
+      delay: 2
+      until: __sssd_user.stdout is match('sssduser:.*:4242:')
+
+    - name: Get sssd unit
+      ansible.builtin.systemd:
+        name: sssd
+      register: __sssd_unit
+
+    - name: Check sssd is enabled and running with the override
+      ansible.builtin.assert:
+        that:
+          - __sssd_unit.status.ActiveState == 'active'
+          - __sssd_unit.status.UnitFileState == 'enabled'
+          - __sssd_unit.status.Restart == 'always'
+          - __sssd_unit.status.NeedDaemonReload == 'no'
+
+    - name: Stat sssd.conf
+      ansible.builtin.stat:
+        path: /etc/sssd/sssd.conf
+      register: __sssd_conf
+      failed_when: __sssd_conf.stat.mode not in ['0600', '0640'] or __sssd_conf.stat.pw_name != 'root'
+
+    - name: Check nsswitch and pam use sssd
+      ansible.builtin.shell: |
+        set -e
+        grep -Eq '^sudoers:.*sss' /etc/nsswitch.conf
+        grep -Eq '^passwd:.*sss' /etc/nsswitch.conf
+        grep -Eq 'pam_(oddjob_)?mkhomedir' /etc/pam.d/common-session /etc/pam.d/system-auth 2>/dev/null
+        grep -Eq 'pam_sss' /etc/pam.d/common-auth /etc/pam.d/system-auth 2>/dev/null
+      changed_when: false
+
+    - name: Check sudo works
+      ansible.builtin.command: sudo -n id -u
+      changed_when: false
