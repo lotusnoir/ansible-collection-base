@@ -1,11 +1,22 @@
 ---
-- name: Nettoyer les fichiers cloud-init d'Ubuntu
+- name: "Remove cloud-init configuration left by the Ubuntu installer"
   ansible.builtin.file:
     path: "{{ item }}"
     state: absent
-  loop: "{{ _clean_file }}"
-  when: ansible_distribution == "Ubuntu"
+  loop: "{{ _clean_file | default([]) }}"
+  when: ansible_facts.distribution == "Ubuntu"
 
-- name: Nettoyer cloud-init
-  ansible.builtin.command: cloud-init clean -s -l
+# Not an error if some of these paths do not exist
+- name: "Look for cloud-init state and logs"
+  ansible.builtin.command: >-
+    find /var/lib/cloud /var/log/cloud-init.log /var/log/cloud-init-output.log
+    -maxdepth 1 ! -path /var/lib/cloud
+  register: __cloudinit_state
   changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: "Reset cloud-init"
+  ansible.builtin.command: cloud-init clean -s -l
+  changed_when: true
+  when: __cloudinit_state.stdout | length > 0

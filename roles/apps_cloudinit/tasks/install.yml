@@ -1,23 +1,35 @@
 ---
-- name: Installer cloud-init
+- name: "Install cloud-init"
   ansible.builtin.package:
     name: "{{ _package }}"
     state: present
+  register: __pkg_result
+  retries: 12
+  delay: 10
+  until: __pkg_result is success
 
-- name: Inclure le nettoyage de cloud-init
+- name: "Clean cloud-init"
   ansible.builtin.include_tasks: clean.yml
-  when: cloudinit_clean|bool
+  when: cloudinit_clean | bool
 
-- name: Ajouter les datasource_list
-  ansible.builtin.template:
-    src: 99-datasource_list.cfg.j2
-    dest: /etc/cloud/cloud.cfg.d/99-datasource_list.cfg
-    mode: '0644'
-  when: cloudinit_manage_cfg|bool
+# In check mode, /etc/cloud does not exist before the first install
+- name: "Manage configuration"
+  when:
+    - cloudinit_manage_cfg | bool
+    - not (ansible_check_mode and __pkg_result is changed)
+  block:
+    - name: "Configure datasource_list"
+      ansible.builtin.template:
+        src: 99-datasource_list.cfg.j2
+        dest: /etc/cloud/cloud.cfg.d/99-datasource_list.cfg
+        owner: root
+        group: root
+        mode: "0644"
 
-- name: Modifier cloud.cfg
-  ansible.builtin.template:
-    src: cloud.cfg.j2
-    dest: /etc/cloud/cloud.cfg
-    mode: '0644'
-  when: cloudinit_manage_cfg|bool
+    - name: "Configure cloud.cfg"
+      ansible.builtin.template:
+        src: cloud.cfg.j2
+        dest: /etc/cloud/cloud.cfg
+        owner: root
+        group: root
+        mode: "0644"

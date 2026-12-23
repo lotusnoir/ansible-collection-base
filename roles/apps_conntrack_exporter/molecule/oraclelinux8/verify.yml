@@ -16,26 +16,35 @@
             that:
               - "ansible_facts.services['conntrack_exporter.service'].state == 'running'"
 
-        - name: Get conntrack_exporter PID
-          ansible.builtin.command: "pgrep -f conntrack_exporter"
-          register: process_pid
+        - name: "Check if service is runned by good user"
+          ansible.builtin.command: "pgrep -u root -f conntrack_exporter"
+          register: process_check
           retries: 10
           delay: 2
-          until: process_pid.rc == 0
+          until: process_check.rc == 0
           ignore_errors: true
           changed_when: false
 
-        - name: Read process UID from /proc
-          ansible.builtin.shell: >-
-            awk '/^Uid:/{print $2}' /proc/{{ process_pid.stdout_lines[0] }}/status
-          register: process_uid
-          changed_when: false
-          when: process_pid.rc == 0 and process_pid.stdout_lines | length > 0
-
-        - name: Validate process running as non-root (DynamicUser hardening)
+        - name: Validate process running as correct user
           ansible.builtin.assert:
-            that:
-              - process_pid.rc == 0
-              - process_uid.stdout | trim | int != 0
-            fail_msg: "conntrack_exporter is not running, or is running as root (UID 0)"
-            success_msg: "conntrack_exporter running as non-root dynamic UID"
+            that: process_check.rc == 0
+            fail_msg: "conntrack_exporter is not running as root user"
+
+        - name: Wait for port 9318 to be listening
+          ansible.builtin.wait_for:
+            port: 9318
+            timeout: 20
+
+    - name: Track the connections of the container
+      ansible.builtin.command: iptables -I INPUT -p tcp -m conntrack --ctstate ESTABLISHED -j ACCEPT
+      changed_when: false
+
+    # The connection of the first requests is itself tracked, and exposed by the next ones
+    - name: Check connections are exposed on the configured path
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:9318{{ '/metrics' if ansible_facts.distribution_major_version == '8' else '/custom' }}"
+        return_content: true
+      register: __metrics
+      retries: 10
+      delay: 2
+      until: __metrics.content is defined and __metrics.content is search('(?m)^conntrack_[a-z]+_connections\{host="127.0.0.1:')

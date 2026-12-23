@@ -17,3 +17,7 @@
     - name: Include role
       ansible.builtin.include_role:
         name: ansible-apps_dnf_automatic
+      vars:
+        dnf_automatic_timer_on_calendar: "03:30"
+        dnf_automatic_base_overrides:
+          debuglevel: 1

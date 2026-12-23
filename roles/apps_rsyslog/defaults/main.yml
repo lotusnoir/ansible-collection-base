@@ -5,9 +5,16 @@ rsyslog_group: "{{ 'adm' if ansible_facts.os_family == 'Debian' else 'root' }}"
 # Main rsyslog.conf
 rsyslog_working_dir: "/var/spool/rsyslog"
 
+# RedHat: nothing hands /dev/log over to rsyslog there. imuxsock would take it from journald, which would
+# lose all syslog messages: read the journal instead (it includes the kernel messages), like the packaged file
 rsyslog_modules_conf: |
+  {% if ansible_facts.os_family == 'RedHat' %}
+  module(load="imuxsock" SysSock.Use="off")
+  module(load="imjournal" StateFile="imjournal.state" IgnorePreviousMessages="on")
+  {% else %}
   module(load="imuxsock")
   module(load="imklog")
+  {% endif %}
 
 rsyslog_global_conf: |
   $ActionFileDefaultTemplate RSYSLOG_TraditionalFileFormat

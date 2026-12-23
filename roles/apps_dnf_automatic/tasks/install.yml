@@ -17,9 +17,12 @@
     name: "{{ dnf_automatic_package_name }}"
     state: present
   register: __install_package
+  retries: 12
+  delay: 10
+  until: __install_package is success
 
 - name: Configure dnf-automatic
-  ## if ansible_check_mode and dnf-automatic is not yet installed, these tasks would fail and there's no point checking them anyway
+  # if ansible_check_mode and dnf-automatic is not yet installed, these tasks would fail and there's no point checking them anyway
   when: not ansible_check_mode or (ansible_check_mode and not __install_package.changed)
   block:
     - name: Get package facts
@@ -52,7 +55,7 @@
 
     - name: Remove dnf-automatic timer override file
       ansible.builtin.file:
-        path: "/etc/systemd/system/{{ dnf_automatic_systemd_timer }}.d"
+        path: "/etc/systemd/system/{{ dnf_automatic_systemd_timer }}.d/timer_oncalendar.conf"
         state: absent
       notify: Reload systemd
       when: dnf_automatic_timer_on_calendar == "6:00"

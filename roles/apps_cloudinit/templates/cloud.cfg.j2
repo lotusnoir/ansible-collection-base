@@ -16,7 +16,7 @@ apt_preserve_sources_list: {{ cloudinit_aptpreservesourceslist | bool | lower }}
 {% endif %}
 
 {% if cloudinit_ssh_deletekeys is defined and cloudinit_ssh_deletekeys is boolean %}
-ssh_deletekeys: {{ cloudinit_ssh_deletekeys | bool | lower }} 
+ssh_deletekeys: {{ cloudinit_ssh_deletekeys | bool | lower }}
 {% endif %}
 
 {% if cloudinit_ssh_genkeytypes is defined and cloudinit_ssh_genkeytypes | length %}
@@ -46,13 +46,13 @@ cloud_config_modules:
 {% endif %}
 
 {% if cloudinit_cloudfinalmodules is defined and cloudinit_cloudfinalmodules | length %}
-cloud_concloud_final_modulesfig_modules:
+cloud_final_modules:
 {% for cloudfinalmodules in cloudinit_cloudfinalmodules %}
  - {{ cloudfinalmodules }}
 {% endfor %}
 {% endif %}
 
-{% if ansible_os_family == 'RedHat' %}
+{% if ansible_facts.os_family == 'RedHat' %}
 system_info:
   # This will affect which distro class gets used
   distro: rhel
@@ -73,7 +73,7 @@ system_info:
   ssh_svcname: sshd
 {% endif %}
 
-{% if ansible_distribution == 'Debian' %}
+{% if ansible_facts.distribution == 'Debian' %}
 system_info:
    distro: debian
    default_user:
@@ -95,7 +95,7 @@ system_info:
    ssh_svcname: ssh
 {% endif %}
 
-{% if ansible_distribution == 'Ubuntu' %}
+{% if ansible_facts.distribution == 'Ubuntu' %}
 system_info:
    # This will affect which distro class gets used
    distro: ubuntu

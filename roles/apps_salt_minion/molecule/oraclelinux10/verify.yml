@@ -1,0 +1,26 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  any_errors_fatal: true
+  tasks:
+    - name: Collect services as facts
+      ansible.builtin.service_facts:
+
+    - name: Get minion id and run a local state function
+      ansible.builtin.command: salt-call --local --out=json grains.get id
+      register: __salt_id
+      changed_when: false
+
+    - name: Stat configuration
+      ansible.builtin.stat:
+        path: /etc/salt/minion
+      register: __salt_conf
+
+    - name: Check service, configuration and rights
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.services['salt-minion.service'].state == 'running'
+          - ansible_facts.services['salt-minion.service'].status == 'enabled'
+          - (__salt_id.stdout | from_json).local == 'molecule'
+          - __salt_conf.stat.mode == '0640'

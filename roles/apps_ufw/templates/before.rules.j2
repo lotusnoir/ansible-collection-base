@@ -43,7 +43,7 @@ COMMIT
 
 # drop INVALID packets (logs these in loglevel medium and higher)
 -A ufw-before-input -m conntrack --ctstate INVALID -j ufw-logging-deny
-{% if ufw_icmp_check_disable is sameas false %}
+{% if not ufw_icmp_check_disable | bool %}
 -A ufw-before-input -m conntrack --ctstate INVALID -j DROP
 {% endif %}
 
@@ -52,7 +52,7 @@ COMMIT
 -A ufw-before-input -p icmp --icmp-type time-exceeded -j ACCEPT
 -A ufw-before-input -p icmp --icmp-type parameter-problem -j ACCEPT
 -A ufw-before-input -p icmp --icmp-type echo-request -j ACCEPT
-{% if ufw_icmp_check_disable is sameas true %}
+{% if ufw_icmp_check_disable | bool %}
 -A ufw-before-input -p icmp -j ACCEPT
 {% endif %}
 -A ufw-before-output -p icmp --icmp-type timestamp-reply -j DROP

@@ -3,9 +3,9 @@
 - name: "DEBIAN | Install repo"
   when: ansible_facts.os_family == 'Debian'
   block:
-    - name: "DEBIAN | Install gnupg"
+    - name: "DEBIAN | Install ca-certificates"
       ansible.builtin.package:
-        name: gnupg
+        name: ca-certificates
         state: present
 
     - name: "Ensure key directory exist"
@@ -14,17 +14,35 @@
         state: directory
         mode: "0755"
 
+    # The key is armored: recent apt versions only accept it with the .asc extension
     - name: "DEBIAN | Download gpg key"
       ansible.builtin.get_url:
         url: "https://packages.broadcom.com/artifactory/api/security/keypair/SaltProjectKey/public"
-        dest: "/etc/apt/keyrings/salt-archive-2023.pgp"
+        dest: "/etc/apt/keyrings/salt-archive-2023.asc"
         mode: "0644"
 
+    # The whole file is managed: apt refuses the same repository declared with two keys
     - name: "DEBIAN | Create repo list"
-      ansible.builtin.apt_repository:
-        repo: "deb [signed-by=/etc/apt/keyrings/salt-archive-2023.pgp arch=amd64] https://packages.broadcom.com/artifactory/saltproject-deb/ stable main"
-        state: present
-        filename: salt
+      ansible.builtin.copy:
+        dest: /etc/apt/sources.list.d/salt.list
+        content: "deb [signed-by=/etc/apt/keyrings/salt-archive-2023.asc arch=amd64] https://packages.broadcom.com/artifactory/saltproject-deb/ stable main\n"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: "DEBIAN | Remove key with an unsupported extension"
+      ansible.builtin.file:
+        path: /etc/apt/keyrings/salt-archive-2023.pgp
+        state: absent
+
+    - name: "DEBIAN | Update apt cache"
+      ansible.builtin.apt:
+        update_cache: true
+      register: __pkg_result
+      retries: 12
+      delay: 10
+      until: __pkg_result is success
+      changed_when: false
 
 ### Redhat
 - name: "REDHAT | Install repo"
@@ -50,7 +68,7 @@
         gpgkey: https://packages.broadcom.com/artifactory/api/security/keypair/SaltProjectKey/public
         enabled: true
 
-- name: "REDHAT | Install minion"
+- name: "Install minion package"
   ansible.builtin.package:
     name: "{{ salt_minion_pkg_name }}"
     state: present

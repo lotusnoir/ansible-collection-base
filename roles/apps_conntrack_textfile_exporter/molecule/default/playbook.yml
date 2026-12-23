@@ -16,3 +16,5 @@
     - name: Include role
       ansible.builtin.include_role:
         name: ansible-apps_conntrack_textfile_exporter
+      vars:
+        conntrack_textfile_exporter_interval: 1

@@ -14,3 +14,50 @@
           ansible.builtin.assert:
             that:
               - "'chrony' in ansible_facts.packages"
+
+    - name: "Verify chrony"
+      vars:
+        chrony_conf: "{{ '/etc/chrony/chrony.conf' if ansible_facts.os_family == 'Debian' else '/etc/chrony.conf' }}"
+      block:
+        - name: Check service is enabled and started
+          ansible.builtin.service:
+            name: "{{ 'chrony' if ansible_facts.os_family == 'Debian' else 'chronyd' }}"
+            enabled: true
+            state: started
+          check_mode: true
+          register: __chrony_service
+          failed_when: __chrony_service is changed
+
+        # Exact name: on Ubuntu, the daemon is started by chronyd-starter.sh, which stays root
+        - name: Check the daemon does not run as root
+          ansible.builtin.command: "pgrep -x -u {{ '_chrony' if ansible_facts.os_family == 'Debian' else 'chrony' }} chronyd"
+          changed_when: false
+
+        - name: Stat configuration
+          ansible.builtin.stat:
+            path: "{{ chrony_conf }}"
+          register: __chrony_conf
+
+        - name: Check the daemon user cannot change its configuration
+          ansible.builtin.assert:
+            that:
+              - __chrony_conf.stat.pw_name == 'root'
+              - __chrony_conf.stat.mode == '0644'
+
+        - name: Print the configuration as parsed by chronyd
+          ansible.builtin.command: "chronyd -p -f {{ chrony_conf }}"
+          register: __chrony_parsed
+          changed_when: false
+
+        - name: Check sources are rendered
+          ansible.builtin.assert:
+            that:
+              - "'server time.google.com iburst minpoll 8 maxpoll 10' in __chrony_parsed.stdout_lines"
+
+        - name: Check the running daemon uses the sources
+          ansible.builtin.command: chronyc -n -c sources
+          register: __chrony_sources
+          retries: 10
+          delay: 3
+          until: __chrony_sources.stdout_lines | length >= 2
+          changed_when: false

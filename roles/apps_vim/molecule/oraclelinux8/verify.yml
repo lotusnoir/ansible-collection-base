@@ -1,0 +1,37 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  any_errors_fatal: true
+  tasks:
+    - name: Create a file to edit
+      ansible.builtin.copy:
+        content: "- hosts: all\n"
+        dest: /home/vimuser/play.yml
+        owner: vimuser
+        mode: "0644"
+
+    - name: Create vim commands
+      ansible.builtin.copy:
+        content: |
+          redir! > /home/vimuser/vim.out
+          silent messages
+          silent echo 'colors=' . g:colors_name 'tab=' . &tabstop 'nerdtree=' . exists(':NERDTree') 'airline=' . exists(':AirlineTheme') 'git=' . exists(':Git') 'commentary=' . exists(':Commentary')
+          redir END
+          qa!
+        dest: /home/vimuser/check.vim
+        owner: vimuser
+        mode: "0644"
+
+    # A pseudo terminal is needed to load the plugins as in an interactive session
+    - name: Open a file with vim as a regular user
+      ansible.builtin.command: runuser -l vimuser -c "TERM=xterm timeout 60 script -qec 'vim -S check.vim play.yml' /dev/null"
+      changed_when: false
+
+    - name: Read vim output
+      ansible.builtin.command: cat /home/vimuser/vim.out
+      register: __vim_output
+      changed_when: false
+      failed_when: >-
+        __vim_output.stdout is search('E[0-9]+:')
+        or 'colors=elflord tab=2 nerdtree=2 airline=2 git=2 commentary=2' not in __vim_output.stdout

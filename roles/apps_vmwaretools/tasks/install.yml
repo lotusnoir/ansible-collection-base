@@ -12,13 +12,18 @@
       delay: 10
       until: __pkg_result is success
 
+    # Fact names have "_" instead of "-", "." and ":". Bridges are ignored: Docker uses 172.17.0.0/16 by default
     - name: "Find interface for primary subnet/ip"
       ansible.builtin.set_fact:
-        private_interface: "{{ hostvars[inventory_hostname]['ansible_' + item]['device'] }}"
-      when:
-        - hostvars[inventory_hostname]['ansible_' + item].ipv4 is defined
-        - "vmwaretools_primary_int_subnet in hostvars[inventory_hostname]['ansible_' + item]['ipv4']['address']"
-      with_items: "{{ ansible_interfaces }}"
+        private_interface: >-
+          {%- set found = namespace(nics=[]) -%}
+          {%- for nic in ansible_facts.interfaces | default([]) | sort if nic is not match('(lo$|docker|br-|veth)') -%}
+          {%- set ipv4 = ansible_facts[nic | regex_replace('[-.:]', '_')].ipv4 | default({}) -%}
+          {%- if ipv4.address | default('') is match(vmwaretools_primary_int_subnet) -%}
+          {%- set found.nics = found.nics + [nic] -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {{ found.nics | first | default(private_interface | default('')) }}
 
     - name: "Ensure configuration folder exists"
       ansible.builtin.file:
@@ -39,3 +44,11 @@
         - wmwaretools_config is defined
         - wmwaretools_config | length > 0
       notify: Restart open-vm-tools
+
+    - name: "Enable and start service"
+      ansible.builtin.service:
+        name: "{{ _vmwaretools_svc_name }}"
+        state: started
+        enabled: true
+      # In check mode, the service does not exist before the first install
+      when: not (ansible_check_mode and __pkg_result is changed)

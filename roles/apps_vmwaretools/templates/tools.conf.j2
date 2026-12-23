@@ -2,7 +2,8 @@
 
 {% for cat in wmwaretools_config %}
 [{{ cat }}]
-{% for k,v in wmwaretools_config[cat].items() %}
-{{ k }}={{ v }}
+{% for k, v in wmwaretools_config[cat].items() if v is not none and v | string | length > 0 %}
+{{ k }}={{ v | lower if v is boolean else v }}
 {% endfor %}
-{%- endfor -%}
+
+{% endfor %}

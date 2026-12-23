@@ -2,6 +2,9 @@
 _snoopy_exec_path: '{% if snoopy_install_mode == "repo" %}/usr/sbin{% else %}/usr/local/sbin{% endif %}'
 _snoopy_cfg_file: "/etc/snoopy.ini"
 
+# Releases served by the upstream apt repository
+_snoopy_repository_releases: [bullseye, bookworm, jammy, noble]
+
 _snoopy_compile_pkg_install:
   - gcc
   - make

@@ -7,12 +7,6 @@
     - name: "Verify tasks"
       when: not (ansible_facts.os_family in ['RedHat', 'Rocky', 'OracleLinux'] and ansible_facts.distribution_major_version == '8')
       block:
-        - name: Collect packages as facts
-          ansible.builtin.package_facts:
-
-        - name: Check package installed
-          ansible.builtin.assert:
-            that:
 
         - name: Collect services as facts
           ansible.builtin.service_facts:
@@ -48,3 +42,35 @@
           ansible.builtin.wait_for:
             port: 8301
             timeout: 20
+
+    - name: Get registered service from the agent API
+      ansible.builtin.uri:
+        url: http://127.0.0.1:8500/v1/agent/service/node-exporter
+      register: __consul_service
+      retries: 10
+      delay: 2
+      until: __consul_service is success
+
+    - name: Get running agent version
+      ansible.builtin.uri:
+        url: http://127.0.0.1:8500/v1/agent/self
+      register: __consul_self
+
+    - name: Get installed version
+      ansible.builtin.command: /usr/bin/consul --version
+      register: __consul_version
+      changed_when: false
+
+    - name: Stat configuration files
+      ansible.builtin.stat:
+        path: "/opt/consul/conf.d/{{ item }}"
+      loop: [consul.hcl, exporter.json]
+      register: __consul_conf
+
+    - name: Check service, version and configuration rights
+      ansible.builtin.assert:
+        that:
+          - __consul_service.json.Port == 9100
+          - "__consul_self.json.Config.Version in __consul_version.stdout"
+          - __consul_conf.results | map(attribute='stat.mode') | unique == ['0640']
+          - __consul_conf.results | map(attribute='stat.pw_name') | unique == ['consul']

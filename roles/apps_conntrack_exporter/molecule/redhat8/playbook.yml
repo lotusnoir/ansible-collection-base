@@ -16,3 +16,5 @@
     - name: Include role
       ansible.builtin.include_role:
         name: ansible-apps_conntrack_exporter
+      vars:
+        conntrack_exporter_listen_path: "{{ '/metrics' if ansible_facts.distribution_major_version == '8' else '/custom' }}"

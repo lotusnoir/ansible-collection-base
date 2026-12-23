@@ -1,129 +1,178 @@
 ---
+# The binary has no --version option: read the version that the build stored in it
 - name: "Get current version"
-  ansible.builtin.shell: |
-    set -o pipefail
-    {{ rsyslog_exporter_install_dir }}/{{ rsyslog_exporter_bin_name }} --version 2>&1 | grep -oP '[0-9]+\.[0-9]+\.[0-9]+' | head -1
-  args:
-    executable: /bin/bash
+  ansible.builtin.command:
+    argv:
+      - grep
+      - -aoE
+      - '(main\.version|common/version\.Version)=[0-9.]+'
+      - "{{ rsyslog_exporter_install_dir }}/{{ rsyslog_exporter_bin_name }}"
+  register: __rsyslog_exporter_installed
   changed_when: false
   failed_when: false
-  register: __installed_version
+  check_mode: false
   when: __installed_bin.stat.exists
 
 - name: "Get latest tag"
   ansible.builtin.uri:
     url: "{{ _rsyslog_exporter_release_api_url }}"
     headers: "{{ {'Authorization': 'token ' + lookup('env', 'GITHUB_TOKEN')} if lookup('env', 'GITHUB_TOKEN') else omit }}"
+  register: __rsyslog_exporter_latest
   failed_when: false
-  register: __github_latest
+  check_mode: false
+  no_log: "{{ lookup('env', 'GITHUB_TOKEN') | length > 0 }}"
   when:
     - rsyslog_exporter_version == 'latest'
     - rsyslog_exporter_install_origin == "internet"
 
+- name: "Warn if the latest version is unknown"
+  ansible.builtin.debug:
+    msg: >-
+      No answer from {{ _rsyslog_exporter_release_api_url }} (rate limit?), using {{ _rsyslog_exporter_release }}.
+      Set the GITHUB_TOKEN environment variable to raise the limit.
+  when:
+    - rsyslog_exporter_version == 'latest'
+    - rsyslog_exporter_install_origin == "internet"
+    - __rsyslog_exporter_latest.json.tag_name is not defined
+
+# For the custom URLs built on rsyslog_exporter_version, the role itself uses _rsyslog_exporter_release
 - name: "Replace version fact to latest"
   ansible.builtin.set_fact:
-    rsyslog_exporter_version: "{{ __github_latest.json.tag_name | default(_rsyslog_exporter_default_version) | replace('v', '') }}"
+    rsyslog_exporter_version: "{{ _rsyslog_exporter_release }}"
   when:
     - rsyslog_exporter_version == 'latest'
     - rsyslog_exporter_install_origin == "internet"
 
+# A local archive without version is always unpacked, the binary is replaced only if it differs
 - name: "Install tasks"
   when: >-
-    (not __installed_bin.stat.exists) or
-    (__installed_version is defined and __installed_version.stdout != "" and
-     (rsyslog_exporter_version is version(__installed_version.stdout, '!=')))
-    or rsyslog_exporter_install_force
+    not __installed_bin.stat.exists
+    or _rsyslog_exporter_release != _rsyslog_exporter_installed_version
+    or rsyslog_exporter_install_force | bool
   block:
-    - name: "Create dirs"
-      ansible.builtin.file:
-        path: "{{ item | safe | trim }}"
-        state: directory
-        owner: root
-        group: root
-        mode: "0755"
-      loop:
-        - /etc/rsyslog.d/
-        - "{{ rsyslog_exporter_temp_dir }}/{{ role_path | basename }}"
-
-    - name: "Install requierements"
+    - name: "Install requirements"
       ansible.builtin.package:
-        name: ["tar"]
+        name: ["ca-certificates", "tar"]
         state: present
-      become: true
       register: __pkg_result
       retries: 12
       delay: 10
       until: __pkg_result is success
 
-    - name: "Copy local binary"
-      ansible.builtin.copy:
-        src: "{{ rsyslog_exporter_local_files }}"
-        dest: "{{ rsyslog_exporter_temp_dir }}/{{ rsyslog_exporter_pkg_name }}"
-        mode: "0644"
-      when: rsyslog_exporter_install_origin == "local"
+    - name: "Create temporary directory"
+      ansible.builtin.tempfile:
+        state: directory
+        path: "{{ rsyslog_exporter_temp_dir }}"
+        prefix: rsyslog_exporter_
+      register: __rsyslog_exporter_tmp
+      changed_when: false
+      check_mode: false
 
-    - name: "Download binary by host"
+    - name: "Create temporary directory on localhost"
+      ansible.builtin.tempfile:
+        state: directory
+        path: "{{ rsyslog_exporter_temp_dir }}"
+        prefix: rsyslog_exporter_
+      register: __rsyslog_exporter_tmp_local
+      delegate_to: localhost
+      become: false
+      changed_when: false
+      check_mode: false
+      when:
+        - rsyslog_exporter_install_origin == "internet"
+        - rsyslog_exporter_dl_executor == "localhost"
+
+    - name: "Download archive by host"
       ansible.builtin.get_url:
-        url: "{{ rsyslog_exporter_dl_url }}"
-        dest: "{{ rsyslog_exporter_temp_dir }}/{{ rsyslog_exporter_pkg_name }}"
+        url: "{{ rsyslog_exporter_dl_url | trim }}"
+        dest: "{{ __rsyslog_exporter_tmp.path }}/{{ rsyslog_exporter_pkg_name }}"
+        checksum: "{{ ('sha256:' ~ rsyslog_exporter_checksums_url) if rsyslog_exporter_verify_checksum | bool else omit }}"
         timeout: 60
         mode: "0644"
-      register: __pkg_result
-      retries: 12
-      delay: 10
-      until: __pkg_result is success
+      register: __rsyslog_exporter_download
+      retries: 3
+      delay: 5
+      until: __rsyslog_exporter_download is success
+      changed_when: false
+      check_mode: false
       when:
         - rsyslog_exporter_install_origin == "internet"
         - rsyslog_exporter_dl_executor == "host"
 
-    - name: "Download binary by localhost"
+    - name: "Download archive by localhost"
       ansible.builtin.get_url:
-        url: "{{ rsyslog_exporter_dl_url }}"
-        dest: "{{ rsyslog_exporter_temp_dir }}/{{ rsyslog_exporter_pkg_name }}"
+        url: "{{ rsyslog_exporter_dl_url | trim }}"
+        dest: "{{ __rsyslog_exporter_tmp_local.path }}/{{ rsyslog_exporter_pkg_name }}"
+        checksum: "{{ ('sha256:' ~ rsyslog_exporter_checksums_url) if rsyslog_exporter_verify_checksum | bool else omit }}"
         timeout: 60
         mode: "0644"
-      register: __pkg_result
-      retries: 12
-      delay: 10
-      until: __pkg_result is success
+      register: __rsyslog_exporter_download
+      retries: 3
+      delay: 5
+      until: __rsyslog_exporter_download is success
       delegate_to: localhost
+      become: false
+      changed_when: false
+      check_mode: false
       when:
         - rsyslog_exporter_install_origin == "internet"
         - rsyslog_exporter_dl_executor == "localhost"
 
-    - name: "Copy downloaded archive from localhost to target host"
+    - name: "Copy archive from localhost to host"
       ansible.builtin.copy:
-        src: "{{ rsyslog_exporter_temp_dir }}/{{ rsyslog_exporter_pkg_name }}"
-        dest: "{{ rsyslog_exporter_temp_dir }}/{{ rsyslog_exporter_pkg_name }}"
+        src: "{{ rsyslog_exporter_local_files if rsyslog_exporter_install_origin == 'local' else __rsyslog_exporter_tmp_local.path ~ '/' ~ rsyslog_exporter_pkg_name }}"
+        dest: "{{ __rsyslog_exporter_tmp.path }}/{{ rsyslog_exporter_pkg_name }}"
         mode: "0644"
-      when:
-        - rsyslog_exporter_install_origin == "internet"
-        - rsyslog_exporter_dl_executor == "localhost"
+      changed_when: false
+      check_mode: false
+      when: rsyslog_exporter_install_origin == "local" or rsyslog_exporter_dl_executor == "localhost"
 
     - name: "Unarchive"
       ansible.builtin.unarchive:
-        src: "{{ rsyslog_exporter_temp_dir }}/{{ rsyslog_exporter_pkg_name }}"
-        dest: "{{ rsyslog_exporter_temp_dir }}/{{ role_path | basename }}"
+        src: "{{ __rsyslog_exporter_tmp.path }}/{{ rsyslog_exporter_pkg_name }}"
+        dest: "{{ __rsyslog_exporter_tmp.path }}"
         remote_src: true
-        mode: "0644"
+      changed_when: false
+      check_mode: false
+
+    # At the root of the archive until 1.1.0, in a directory since 1.2.0
+    - name: "Find binary in archive"
+      ansible.builtin.find:
+        paths: "{{ __rsyslog_exporter_tmp.path }}"
+        patterns: rsyslog_exporter
+        recurse: true
+      register: __rsyslog_exporter_binary
+      check_mode: false
 
     - name: "Install binary"
       ansible.builtin.copy:
-        src: "{{ rsyslog_exporter_temp_dir }}/{{ role_path | basename }}/rsyslog_exporter"
+        src: "{{ __rsyslog_exporter_binary.files[0].path }}"
         dest: "{{ rsyslog_exporter_install_dir }}/{{ rsyslog_exporter_bin_name }}"
         remote_src: true
+        owner: root
+        group: root
         mode: "0755"
       notify: "Restart rsyslog"
 
-    - name: "Special auth for redhat distro"
-      ansible.builtin.include_tasks: "setup-{{ ansible_facts.os_family | lower }}.yml"
-      when: ansible_facts.os_family == "RedHat"
-
-    - name: "Clean up temp archive and extraction dir"
+  always:
+    - name: "Remove temporary directory"
       ansible.builtin.file:
-        path: "{{ item }}"
+        path: "{{ __rsyslog_exporter_tmp.path }}"
         state: absent
-      loop:
-        - "{{ rsyslog_exporter_temp_dir }}/{{ rsyslog_exporter_pkg_name }}"
-        - "{{ rsyslog_exporter_temp_dir }}/{{ role_path | basename }}"
-      when: rsyslog_exporter_cleanup_tmp
+      changed_when: false
+      check_mode: false
+      when:
+        - __rsyslog_exporter_tmp.path is defined
+        - rsyslog_exporter_cleanup_tmp | bool
+
+    - name: "Remove temporary directory on localhost"
+      ansible.builtin.file:
+        path: "{{ __rsyslog_exporter_tmp_local.path }}"
+        state: absent
+      delegate_to: localhost
+      become: false
+      changed_when: false
+      check_mode: false
+      when:
+        - __rsyslog_exporter_tmp_local.path is defined
+        - rsyslog_exporter_cleanup_tmp | bool

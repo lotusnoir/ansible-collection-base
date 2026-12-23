@@ -1,8 +1,10 @@
 ---
 _vim_packages:
   - vim
-    #  - vim-ansible
-    #  - vim-powerline
+
+# pathogen has no RPM package. Last commit of the project, to change with its checksum.
+_vim_pathogen_commit: ac4dd9494fa9008754e49dff85bff1b5746c89b4
+_vim_pathogen_checksum: sha256:aa5cfa007809596bd55ee1f21f62bd9afa3a29f1c4ac785312ee467b0648180e
 
 _vim_package_pathogen:
   - git

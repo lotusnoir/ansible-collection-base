@@ -163,7 +163,9 @@
 [PARSER]
     Name        {{ parser.name }}
     Format      {{ parser.format }}
+{% if parser.regex is defined %}
     Regex       {{ parser.regex }}
+{% endif %}
 {% if parser.time_key is defined %}
     Time_Key    {{ parser.time_key }}
 {% endif %}

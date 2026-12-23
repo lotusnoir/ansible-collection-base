@@ -20,3 +20,16 @@
         state: started
         enabled: true
       when: ansible_facts.os_family == 'RedHat' and (ansible_facts.distribution_major_version | int) >= 9
+
+    - name: Add Debian 11 security repository
+      ansible.builtin.apt_repository:
+        repo: "deb http://archive.debian.org/debian-security bullseye-security main"
+        filename: security
+      when: ansible_facts.distribution_release == 'bullseye'
+
+    # Installed by pip in the test images, not compatible with FreeIPA 4.9 and loaded before the package of the distribution
+    - name: Remove cryptography module of the test image
+      ansible.builtin.file:
+        path: "/usr/local/lib/python{{ item }}/dist-packages/cryptography"
+        state: absent
+      loop: ["3.9", "3.10"]

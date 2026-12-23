@@ -15,6 +15,3 @@
     shell: /usr/sbin/nologin
     system: true
   become: true
-  # __chrony_group_lookup is set once in install.yml (runs on every
-  # converge), so it's always defined here regardless of whether this
-  # install block actually triggers a reinstall.

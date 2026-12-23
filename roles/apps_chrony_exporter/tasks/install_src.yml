@@ -1,167 +1,177 @@
 ---
 - name: "Get current version"
-  ansible.builtin.shell: |
-    set -o pipefail
-    {{ chrony_exporter_install_dir }}/{{ chrony_exporter_bin_name }} --version 2>&1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1
-  args:
-    executable: /bin/bash
+  ansible.builtin.command:
+    argv:
+      - "{{ chrony_exporter_install_dir }}/{{ chrony_exporter_bin_name }}"
+      - --version
+  register: __chrony_exporter_installed
   changed_when: false
-  register: __installed_version
+  failed_when: false
+  check_mode: false
   when: __installed_bin.stat.exists
-  # Switched from "grep -oP" (PCRE) to "grep -oE" (POSIX ERE): -P requires
-  # grep built with PCRE support, which is missing on some minimal/busybox
-  # images. On those, -P silently matched nothing rather than erroring,
-  # making the version check always look "different" and forcing a
-  # reinstall on every single run. -E is supported everywhere GNU/BSD grep
-  # ships.
 
 - name: "Get latest tag"
   ansible.builtin.uri:
     url: "{{ _chrony_exporter_release_api_url }}"
+    headers: "{{ {'Authorization': 'token ' + lookup('env', 'GITHUB_TOKEN')} if lookup('env', 'GITHUB_TOKEN') else omit }}"
+  register: __chrony_exporter_latest
   failed_when: false
-  register: __github_latest
+  check_mode: false
+  no_log: "{{ lookup('env', 'GITHUB_TOKEN') | length > 0 }}"
   when:
     - chrony_exporter_version == 'latest'
     - chrony_exporter_install_origin == "internet"
 
+- name: "Warn if the latest version is unknown"
+  ansible.builtin.debug:
+    msg: >-
+      No answer from {{ _chrony_exporter_release_api_url }} (rate limit?), using {{ _chrony_exporter_release }}.
+      Set the GITHUB_TOKEN environment variable to raise the limit.
+  when:
+    - chrony_exporter_version == 'latest'
+    - chrony_exporter_install_origin == "internet"
+    - __chrony_exporter_latest.json.tag_name is not defined
+
+# For the custom URLs built on chrony_exporter_version, the role itself uses _chrony_exporter_release
 - name: "Replace version fact to latest"
   ansible.builtin.set_fact:
-    chrony_exporter_version: "{{ __github_latest.json.tag_name | default(_chrony_exporter_default_version) | replace('v', '') }}"
+    chrony_exporter_version: "{{ _chrony_exporter_release }}"
   when:
     - chrony_exporter_version == 'latest'
     - chrony_exporter_install_origin == "internet"
 
+# A local archive without version is always unpacked, the binary is replaced only if it differs
 - name: "Install tasks"
-  when: (not __installed_bin.stat.exists) or
-      (__installed_version is defined and __installed_version.stdout is defined and chrony_exporter_version != (__installed_version.stdout | trim)) or
-      chrony_exporter_install_force
+  when: >-
+    not __installed_bin.stat.exists
+    or _chrony_exporter_release != _chrony_exporter_installed_version
+    or chrony_exporter_install_force | bool
   block:
-    - name: "Create user"
-      ansible.builtin.include_tasks: create_user.yml
-      when: chrony_exporter_user != "root"
-
-    - name: "Create dirs"
-      become: true
-      ansible.builtin.file:
-        path: "{{ item | safe | trim }}"
-        state: directory
-        owner: "{{ chrony_exporter_user }}"
-        group: "{{ chrony_exporter_group }}"
-        mode: "0755"
-      loop:
-        - "{{ chrony_exporter_temp_dir }}/{{ role_path | basename }}"
-
-    - name: "Install requierements"
+    - name: "Install requirements"
       ansible.builtin.package:
-        name: ["ca-certificates", "unzip", "tar"]
+        name: ["ca-certificates", "tar"]
         state: present
-      become: true
       register: __pkg_result
       retries: 12
       delay: 10
       until: __pkg_result is success
 
-    - name: "Get release metadata for checksum verification"
-      ansible.builtin.uri:
-        url: "{{ _chrony_exporter_release_tag_api_url }}"
-      failed_when: false
-      register: __github_release
+    - name: "Create temporary directory"
+      ansible.builtin.tempfile:
+        state: directory
+        path: "{{ chrony_exporter_temp_dir }}"
+        prefix: chrony_exporter_
+      register: __chrony_exporter_tmp
+      changed_when: false
+      check_mode: false
+
+    - name: "Create temporary directory on localhost"
+      ansible.builtin.tempfile:
+        state: directory
+        path: "{{ chrony_exporter_temp_dir }}"
+        prefix: chrony_exporter_
+      register: __chrony_exporter_tmp_local
+      delegate_to: localhost
+      become: false
+      changed_when: false
+      check_mode: false
       when:
-        - chrony_exporter_verify_checksum
         - chrony_exporter_install_origin == "internet"
+        - chrony_exporter_dl_executor == "localhost"
 
-    - name: "Set package checksum fact"
-      ansible.builtin.set_fact:
-        __chrony_exporter_checksum: "{{ _digest }}"
-      vars:
-        _digest: >-
-          {{ __github_release.json.assets
-             | default([])
-             | selectattr('name', 'equalto', chrony_exporter_pkg_name)
-             | map(attribute='digest')
-             | list | first | default('', true) }}
-      when:
-        - chrony_exporter_verify_checksum
-        - chrony_exporter_install_origin == "internet"
-        - _digest | length > 0
-
-    - name: "Copy local binary"
-      ansible.builtin.copy:
-        src: "{{ chrony_exporter_local_files }}"
-        dest: "{{ chrony_exporter_temp_dir }}/{{ chrony_exporter_pkg_name }}"
-        mode: "0755"
-      when: chrony_exporter_install_origin == "local"
-
-    - name: "Verify checksum of local archive"
-      ansible.builtin.stat:
-        path: "{{ chrony_exporter_temp_dir }}/{{ chrony_exporter_pkg_name }}"
-        checksum_algorithm: sha256
-      register: __local_pkg_stat
-      failed_when: >-
-        chrony_exporter_local_checksum | length > 0 and
-        __local_pkg_stat.stat.checksum != chrony_exporter_local_checksum
-      when:
-        - chrony_exporter_install_origin == "local"
-        - chrony_exporter_verify_checksum
-
-    - name: "Download binary by host"
+    - name: "Download archive by host"
       ansible.builtin.get_url:
-        url: "{{ chrony_exporter_dl_url }}"
-        dest: "{{ chrony_exporter_temp_dir }}/{{ chrony_exporter_pkg_name }}"
-        checksum: "{{ __chrony_exporter_checksum | default(omit) }}"
+        url: "{{ chrony_exporter_dl_url | trim }}"
+        dest: "{{ __chrony_exporter_tmp.path }}/{{ chrony_exporter_pkg_name }}"
+        checksum: "{{ ('sha256:' ~ chrony_exporter_checksums_url) if chrony_exporter_verify_checksum | bool else omit }}"
         timeout: 60
         mode: "0644"
-        force: true
-      register: __pkg_result
-      retries: 12
-      delay: 10
-      until: __pkg_result is success
+      register: __chrony_exporter_download
+      retries: 3
+      delay: 5
+      until: __chrony_exporter_download is success
+      changed_when: false
+      check_mode: false
       when:
         - chrony_exporter_install_origin == "internet"
         - chrony_exporter_dl_executor == "host"
 
-    - name: "Download binary by localhost"
+    - name: "Download archive by localhost"
       ansible.builtin.get_url:
-        url: "{{ chrony_exporter_dl_url }}"
-        dest: "{{ chrony_exporter_temp_dir }}/{{ chrony_exporter_pkg_name }}"
-        checksum: "{{ __chrony_exporter_checksum | default(omit) }}"
+        url: "{{ chrony_exporter_dl_url | trim }}"
+        dest: "{{ __chrony_exporter_tmp_local.path }}/{{ chrony_exporter_pkg_name }}"
+        checksum: "{{ ('sha256:' ~ chrony_exporter_checksums_url) if chrony_exporter_verify_checksum | bool else omit }}"
         timeout: 60
         mode: "0644"
-        force: true
+      register: __chrony_exporter_download
+      retries: 3
+      delay: 5
+      until: __chrony_exporter_download is success
       delegate_to: localhost
-      register: __pkg_result
-      retries: 12
-      delay: 10
-      until: __pkg_result is success
+      become: false
+      changed_when: false
+      check_mode: false
       when:
         - chrony_exporter_install_origin == "internet"
         - chrony_exporter_dl_executor == "localhost"
 
-    - name: "Fetch downloaded archive to remote host"
+    - name: "Copy archive from localhost to host"
       ansible.builtin.copy:
-        src: "{{ chrony_exporter_temp_dir }}/{{ chrony_exporter_pkg_name }}"
-        dest: "{{ chrony_exporter_temp_dir }}/{{ chrony_exporter_pkg_name }}"
-        mode: "0755"
+        src: "{{ chrony_exporter_local_files if chrony_exporter_install_origin == 'local' else __chrony_exporter_tmp_local.path ~ '/' ~ chrony_exporter_pkg_name }}"
+        dest: "{{ __chrony_exporter_tmp.path }}/{{ chrony_exporter_pkg_name }}"
+        mode: "0644"
+      changed_when: false
+      check_mode: false
+      when: chrony_exporter_install_origin == "local" or chrony_exporter_dl_executor == "localhost"
+
+    - name: "Verify checksum of local archive"
+      ansible.builtin.stat:
+        path: "{{ __chrony_exporter_tmp.path }}/{{ chrony_exporter_pkg_name }}"
+        checksum_algorithm: sha256
+      register: __local_pkg_stat
+      failed_when: __local_pkg_stat.stat.checksum != chrony_exporter_local_checksum
+      check_mode: false
       when:
-        - chrony_exporter_install_origin == "internet"
-        - chrony_exporter_dl_executor == "localhost"
+        - chrony_exporter_install_origin == "local"
+        - chrony_exporter_verify_checksum | bool
+        - chrony_exporter_local_checksum | length > 0
 
     - name: "Unarchive"
-      become: true
       ansible.builtin.unarchive:
-        src: "{{ chrony_exporter_temp_dir }}/{{ chrony_exporter_pkg_name }}"
-        dest: "{{ chrony_exporter_temp_dir }}/{{ role_path | basename }}"
-        extra_opts: [--strip-components=1]
+        src: "{{ __chrony_exporter_tmp.path }}/{{ chrony_exporter_pkg_name }}"
+        dest: "{{ __chrony_exporter_tmp.path }}"
         remote_src: true
-        mode: "0644"
+        extra_opts: [--strip-components=1]
+      changed_when: false
+      check_mode: false
 
     - name: "Install binary"
-      become: true
       ansible.builtin.copy:
-        src: "{{ chrony_exporter_temp_dir }}/{{ role_path | basename }}/chrony_exporter"
+        src: "{{ __chrony_exporter_tmp.path }}/chrony_exporter"
         dest: "{{ chrony_exporter_install_dir }}/{{ chrony_exporter_bin_name }}"
         remote_src: true
-        owner: "root"
-        group: "{{ chrony_exporter_group }}"
+        owner: root
+        group: root
         mode: "0755"
-      notify: Restart chrony_exporter
+      notify: "Restart chrony_exporter"
+
+  always:
+    - name: "Remove temporary directory"
+      ansible.builtin.file:
+        path: "{{ __chrony_exporter_tmp.path }}"
+        state: absent
+      changed_when: false
+      check_mode: false
+      when:
+        - __chrony_exporter_tmp.path is defined
+
+    - name: "Remove temporary directory on localhost"
+      ansible.builtin.file:
+        path: "{{ __chrony_exporter_tmp_local.path }}"
+        state: absent
+      delegate_to: localhost
+      become: false
+      changed_when: false
+      check_mode: false
+      when:
+        - __chrony_exporter_tmp_local.path is defined

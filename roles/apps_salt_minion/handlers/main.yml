@@ -3,3 +3,4 @@
   ansible.builtin.service:
     name: "salt-minion"
     state: "restarted"
+  when: not ansible_check_mode

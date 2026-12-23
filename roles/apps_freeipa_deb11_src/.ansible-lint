@@ -5,4 +5,3 @@ skip_list:
   - 'schema'
   - yaml[line-length]
   - yaml[commas]
-  - no-handler

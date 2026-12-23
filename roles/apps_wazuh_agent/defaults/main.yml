@@ -2,7 +2,8 @@
 ### Deploy vars
 wazuh_version: "4.x"
 wazuh_manager_ip: "1.2.3.4"
-# wazuh_repository: "http://customrepo/xxx"
+# Debian family only, replaces the official repository and its key
+# wazuh_repository: "deb [signed-by=/etc/apt/keyrings/custom.asc] http://customrepo/xxx stable main"
 wazuh_manager_port: 1514
 wazuh_manager_protocol: tcp
 wazuh_registration_server: "{{ wazuh_manager_ip }}"
@@ -13,7 +14,7 @@ wazuh_time_reconnect: 60
 wazuh_registration_ca_path: ""
 wazuh_registration_certificate_path: ""
 wazuh_registration_key_path: ""
-wazuh_agent_name: "{{ ansible_hostname }}"
+wazuh_agent_name: "{{ ansible_facts.hostname }}"
 wazuh_agent_group: "default"
 wazuh_enrollment_delay: 20
 

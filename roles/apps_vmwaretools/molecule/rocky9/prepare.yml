@@ -20,3 +20,28 @@
         state: started
         enabled: true
       when: ansible_facts.os_family == 'RedHat' and (ansible_facts.distribution_major_version | int) >= 9
+
+    # Needed by the network facts, missing in the EL8 image
+    - name: Install iproute
+      ansible.builtin.dnf:
+        name: iproute
+        state: present
+      when: ansible_facts.os_family == 'RedHat'
+
+    - name: Create open-vm-tools override directory
+      ansible.builtin.file:
+        path: "/etc/systemd/system/{{ 'open-vm-tools' if ansible_facts.os_family == 'Debian' else 'vmtoolsd' }}.service.d"
+        state: directory
+        mode: "0755"
+
+    - name: Replace the daemon, which only runs in a VMware guest
+      ansible.builtin.copy:
+        dest: "/etc/systemd/system/{{ 'open-vm-tools' if ansible_facts.os_family == 'Debian' else 'vmtoolsd' }}.service.d/molecule.conf"
+        content: |
+          [Unit]
+          ConditionVirtualization=
+          Requires=
+          [Service]
+          ExecStart=
+          ExecStart=/bin/sleep infinity
+        mode: "0644"

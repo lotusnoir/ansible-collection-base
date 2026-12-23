@@ -1,6 +1,5 @@
 ---
 ### Install
-chrony_install_force: false
 chrony_group: "{% if ansible_facts.os_family == 'RedHat' %}chrony{% else %}_chrony{% endif %}"
 chrony_user: "{% if ansible_facts.os_family == 'RedHat' %}chrony{% else %}_chrony{% endif %}"
 chrony_backup_files: true
@@ -55,21 +54,21 @@ chrony_ntp_servers:
         val: 8
       - option: maxpoll
         val: 10
-  - server: time.google.com iburst
+  - server: time.google.com
     options:
       - option: iburst
       - option: minpoll
         val: 8
       - option: maxpoll
         val: 10
-  - server: time.nist.gov iburst
+  - server: time.nist.gov
     options:
       - option: iburst
       - option: minpoll
         val: 8
       - option: maxpoll
         val: 10
-  - server: ptbtime1.ptb.de iburst
+  - server: ptbtime1.ptb.de
     options:
       - option: iburst
       - option: minpoll
@@ -79,4 +78,5 @@ chrony_ntp_servers:
 
 # Flag to control if the real time clock is to be kept synchronized.
 chrony_rtcsync_enabled: true
+# Add the "burst" option to every source
 chrony_burst_enabled: false

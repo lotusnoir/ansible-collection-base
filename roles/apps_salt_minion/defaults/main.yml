@@ -4,7 +4,7 @@
 salt_minion_install_method: repo
 salt_minion_force_install: false
 salt_minion_pkg_name: "salt-minion"
-# Used for boostrap and src. repo install latest
+# Used for boostrap and src only: repo installs the latest version
 # due to breaking changes https://saltproject.io/blog/salt-project-package-repo-migration-and-guidance/
 # older version than 3006.* can't be installed via bootstrap or repo, use src mode instead
 salt_minion_version: "3006.1"
@@ -34,11 +34,11 @@ salt_master_update_keys: false
 salt_minion_confighost: false
 salt_minion_config: |
   master: {{ salt_master_ip }}
-  id: {{ ansible_hostname }}
+  id: {{ ansible_facts.hostname }}
 
 #  proxy_host: {{ http_proxy_host }}
 #  proxy_port: {{ http_proxy_port }}
-#  no_proxy: [localhost, 127.0.0.1, {{ ansible_default_ipv4.interface }}]
+#  no_proxy: [localhost, 127.0.0.1, {{ ansible_facts.default_ipv4.interface }}]
 #
 #  random_reauth_delay: 270
 #  recon_default: 1000

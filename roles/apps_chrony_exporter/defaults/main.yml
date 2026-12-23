@@ -11,24 +11,19 @@ chrony_exporter_install_dir: "/usr/local/bin"
 chrony_exporter_bin_name: "chrony_exporter"
 chrony_exporter_arch: "{{ _chrony_exporter_arch_map[ansible_facts.architecture] | default(ansible_facts.architecture, true) }}"
 
-# Dedicated system account for the exporter process itself. Previously this
-# defaulted to the chrony daemon's own account (chrony/_chrony), which meant
-# this role would create/manage that account directly — a resource it
-# doesn't own (the chrony package does). The exporter now runs as its own
-# account and instead joins the chrony group as a supplementary group, so
-# it can read the control socket without touching the daemon's account.
+# Dedicated system account, created by the role. To use the unix socket of chronyd, set
+# the account of the daemon instead (chrony or _chrony): the role does not manage that one.
 chrony_exporter_user: "chrony_exporter"
 chrony_exporter_group: "chrony_exporter"
 
-# Group added as a supplementary group to chrony_exporter_user, giving read
-# access to the chronyd control socket. Matches the actual chrony daemon
-# group per OS family; override if your chrony install uses something else.
+# Group of the chrony daemon, added as a supplementary group if it exists
 chrony_exporter_chrony_group: "{% if ansible_facts.os_family == 'RedHat' %}chrony{% else %}_chrony{% endif %}"
 
 chrony_exporter_version: "latest"
 chrony_exporter_distrib: "linux"
-chrony_exporter_pkg_name: "chrony_exporter-{{ chrony_exporter_version }}.{{ chrony_exporter_distrib }}-{{ chrony_exporter_arch }}.tar.gz"
-chrony_exporter_dl_url: "https://github.com/SuperQ/chrony_exporter/releases/download/v{{ chrony_exporter_version }}/{{ chrony_exporter_pkg_name }}"
+chrony_exporter_pkg_name: "chrony_exporter-{{ _chrony_exporter_release }}.{{ chrony_exporter_distrib }}-{{ chrony_exporter_arch }}.tar.gz"
+chrony_exporter_dl_url: "https://github.com/SuperQ/chrony_exporter/releases/download/v{{ _chrony_exporter_release }}/{{ chrony_exporter_pkg_name }}"
+chrony_exporter_checksums_url: "https://github.com/SuperQ/chrony_exporter/releases/download/v{{ _chrony_exporter_release }}/sha256sums.txt"
 chrony_exporter_temp_dir: "/tmp"
 
 # if chrony_exporter_install_origin: local
@@ -38,15 +33,17 @@ chrony_exporter_local_files: "~/Downloads/shared-files/{{ role_path | basename }
 chrony_exporter_local_checksum: ""
 
 ### Config
-chrony_exporter_chrony_address: "unix:///run/chrony/chronyd.sock"
+# UDP command port of chronyd. Its unix socket (unix:///run/chrony/chronyd.sock) is only
+# usable by the account of the daemon, group membership is not enough: see chrony_exporter_user.
+chrony_exporter_chrony_address: "127.0.0.1:323"
 # Directory that must stay writable/reachable despite ProtectSystem=strict.
-# Set to "" to disable the ReadWritePaths/BindPaths/PrivateTmp hardening exceptions.
+# Set to "" to remove ReadWritePaths, BindPaths and PrivateTmp from the unit.
 chrony_exporter_chrony_socket_dir: "/run/chrony"
 chrony_exporter_web_listen: "0.0.0.0"
 chrony_exporter_web_port: "9101"
 chrony_exporter_loglevel: "info"
 chrony_exporter_collector_sources: false
-chrony_exporter_collector_serverstats: false
+chrony_exporter_collector_serverstats: false  # needs the unix socket
 chrony_exporter_collector_tracking: true
 chrony_exporter_collector_dns_lookup: true
 # Extra raw CLI flags appended to ExecStart, e.g. ["--web.config.file=/etc/chrony_exporter/web.yml"]

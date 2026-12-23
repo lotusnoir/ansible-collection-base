@@ -45,11 +45,18 @@
             port: 9101
             timeout: 20
 
-        - name: Check urls code
-          ansible.builtin.uri:
-            url: "http://127.0.0.1:9101/metrics"
-            status_code: 200
-          register: __url_check
-          retries: 10
-          delay: 2
-          until: __url_check.status is defined and __url_check.status == 200
+    - name: Check chronyd answers to the exporter
+      ansible.builtin.uri:
+        url: http://127.0.0.1:9101/metrics
+        return_content: true
+      register: __metrics
+      retries: 10
+      delay: 2
+      until: __metrics.content is defined and __metrics.content is search('(?m)^chrony_up 1$')
+
+    - name: Collect services
+      ansible.builtin.service_facts:
+
+    - name: Check service is enabled
+      ansible.builtin.assert:
+        that: ansible_facts.services['chrony_exporter.service'].status == 'enabled'

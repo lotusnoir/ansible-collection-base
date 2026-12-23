@@ -2,7 +2,7 @@
 - name: "ROCKY | Enable codeready-builder repository"
   ansible.builtin.dnf:
     name: perl-IPC-Run
-    enablerepo: crb
+    enablerepo: "{{ 'powertools' if ansible_facts.distribution_major_version == '8' else 'crb' }}"
     state: present
   when:
     - ansible_facts.distribution == "Rocky"
@@ -15,12 +15,20 @@
     dest: /etc/yum.repos.d/crb.repo
     content: |
       [centos-crb]
-      name=CentOS {{ansible_facts.distribution_major_version }} CRB - {{ ansible_facts.architecture }}
-      baseurl=https://mirror.stream.centos.org/{{ansible_facts.distribution_major_version }}-stream/CRB/{{ ansible_facts.architecture }}/os/
+      name=CentOS {{ ansible_facts.distribution_major_version }} CRB - {{ ansible_facts.architecture }}
+      baseurl={{ __textfile_exporters_crb_url }}
       enabled=1
       gpgcheck=1
       gpgkey=https://www.centos.org/keys/RPM-GPG-KEY-CentOS-Official-SHA256
+    owner: root
+    group: root
     mode: '0644'
+  vars:
+    # CentOS Stream 8 is archived, and its repository had another name
+    __textfile_exporters_crb_url: >-
+      {{ ('https://vault.centos.org/8-stream/PowerTools/' if ansible_facts.distribution_major_version == '8'
+          else 'https://mirror.stream.centos.org/' ~ ansible_facts.distribution_major_version ~ '-stream/CRB/')
+         ~ ansible_facts.architecture ~ '/os/' }}
   when:
     - ansible_facts.distribution == "RedHat"
     - textfile_exporters_install_requirements
@@ -30,7 +38,7 @@
 - name: "ORACLELINUX | Enable codeready-builder repository"
   ansible.builtin.dnf:
     name: perl-IPC-Run
-    enablerepo: "ol{{ansible_facts.distribution_major_version }}_codeready_builder"
+    enablerepo: "ol{{ ansible_facts.distribution_major_version }}_codeready_builder"
     state: present
   when:
     - ansible_facts.distribution in ['OracleLinux']
@@ -54,28 +62,43 @@
   ansible.builtin.file:
     path: "{{ textfile_exporters_install }}"
     state: directory
+    owner: root
+    group: root
     mode: "0755"
   tags:
     - deploy
 
 - name: "Deploy scripts tasks"
   ansible.builtin.include_tasks: deploy_scripts.yml
-  with_items:
-    - "{{ textfile_exporters_urls }}"
   when: textfile_exporters_urls | length > 0
   tags:
     - deploy
     - scripts
 
+# Former default marker: not a comment, and the block was added again at each run
+- name: "Remove the blocks added by the previous versions of the role"
+  ansible.builtin.replace:
+    path: "{{ item.name }}"
+    regexp: "(?ms)^\\['### ANSIBLE BLOCK'\\]$.*^\\['### ANSIBLE BLOCK'\\]\\n"
+  loop: "{{ textfile_exporters_content | rejectattr('marker', 'defined') }}"
+  when: not (ansible_check_mode and __textfile_exporters_copy | default({}) is changed)
+  no_log: true
+  tags:
+    - deploy
+    - scripts
+
+# Nothing left to do for the scripts of the repositories, already customized before the copy
 - name: "Add custom lines in script"
   ansible.builtin.blockinfile:
     path: "{{ item.name }}"
-    marker: "{{ item.marker | default(['### ANSIBLE BLOCK']) }}"
+    marker: "{{ item.marker | default('### ANSIBLE BLOCK {mark}') }}"
     insertafter: "{{ item.after }}"
     block: |
       {{ item.content }}
-  loop: "{{ textfile_exporters_content | default([]) }}"
-  when: textfile_exporters_content is defined and textfile_exporters_content | length > 0
+    mode: "{{ item.mode | default(omit) }}"
+  loop: "{{ textfile_exporters_content }}"
+  when: not (ansible_check_mode and __textfile_exporters_copy | default({}) is changed)
+  no_log: true
   tags:
     - deploy
     - scripts

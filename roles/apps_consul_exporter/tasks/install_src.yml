@@ -1,154 +1,167 @@
 ---
 - name: "Get current version"
-  ansible.builtin.shell: |
-    set -o pipefail
-    {{ consul_exporter_install_dir }}/{{ consul_exporter_bin_name }} --version 2>&1 | grep -oP 'version \K[0-9.]+' | head -1
-  args:
-    executable: /bin/bash
+  ansible.builtin.command:
+    argv:
+      - "{{ consul_exporter_install_dir }}/{{ consul_exporter_bin_name }}"
+      - --version
+  register: __consul_exporter_installed
   changed_when: false
-  register: __installed_version
+  failed_when: false
+  check_mode: false
   when: __installed_bin.stat.exists
 
 - name: "Get latest tag"
   ansible.builtin.uri:
     url: "{{ _consul_exporter_release_api_url }}"
     headers: "{{ {'Authorization': 'token ' + lookup('env', 'GITHUB_TOKEN')} if lookup('env', 'GITHUB_TOKEN') else omit }}"
+  register: __consul_exporter_latest
   failed_when: false
-  register: __github_latest
+  check_mode: false
+  no_log: "{{ lookup('env', 'GITHUB_TOKEN') | length > 0 }}"
   when:
     - consul_exporter_version == 'latest'
     - consul_exporter_install_origin == "internet"
 
-- name: "Warn if GitHub API call failed and falling back to default version"
+- name: "Warn if the latest version is unknown"
   ansible.builtin.debug:
     msg: >-
-      Could not reach {{ _consul_exporter_release_api_url }} (possibly rate-limited).
-      Falling back to {{ _consul_exporter_default_version }}. Set GITHUB_TOKEN env var to
-      increase the GitHub API rate limit.
+      No answer from {{ _consul_exporter_release_api_url }} (rate limit?), using {{ _consul_exporter_release }}.
+      Set the GITHUB_TOKEN environment variable to raise the limit.
   when:
     - consul_exporter_version == 'latest'
     - consul_exporter_install_origin == "internet"
-    - __github_latest.json is not defined or __github_latest.json.tag_name is not defined
+    - __consul_exporter_latest.json.tag_name is not defined
 
+# For the custom URLs built on consul_exporter_version, the role itself uses _consul_exporter_release
 - name: "Replace version fact to latest"
   ansible.builtin.set_fact:
-    consul_exporter_version: "{{ __github_latest.json.tag_name | default(_consul_exporter_default_version) | replace('v', '') }}"
+    consul_exporter_version: "{{ _consul_exporter_release }}"
   when:
     - consul_exporter_version == 'latest'
     - consul_exporter_install_origin == "internet"
 
+# A local archive without version is always unpacked, the binary is replaced only if it differs
 - name: "Install tasks"
   when: >-
-    (not __installed_bin.stat.exists) or
-    (__installed_version is defined and __installed_version.stdout != "" and
-     (consul_exporter_version is version(__installed_version.stdout, '!=')))
-    or consul_exporter_install_force
+    not __installed_bin.stat.exists
+    or _consul_exporter_release != _consul_exporter_installed_version
+    or consul_exporter_install_force | bool
   block:
-    - name: "Create dirs"
-      ansible.builtin.file:
-        path: "{{ item | safe | trim }}"
-        state: directory
-        owner: "{{ consul_exporter_user }}"
-        group: "{{ consul_exporter_group }}"
-        mode: "0755"
-      loop:
-        - "{{ consul_exporter_temp_dir }}/{{ role_path | basename }}"
-
-    - name: "Install requierements"
+    - name: "Install requirements"
       ansible.builtin.package:
-        name: ["ca-certificates", "unzip", "tar"]
+        name: ["ca-certificates", "tar"]
         state: present
-      become: true
       register: __pkg_result
       retries: 12
       delay: 10
       until: __pkg_result is success
 
-    - name: "Copy local binary"
-      ansible.builtin.copy:
-        src: "{{ consul_exporter_local_files }}"
-        dest: "{{ consul_exporter_temp_dir }}/{{ consul_exporter_pkg_name }}"
-        mode: "0644"
-      when: consul_exporter_install_origin == "local"
+    - name: "Create temporary directory"
+      ansible.builtin.tempfile:
+        state: directory
+        path: "{{ consul_exporter_temp_dir }}"
+        prefix: consul_exporter_
+      register: __consul_exporter_tmp
+      changed_when: false
+      check_mode: false
 
-    - name: "Fetch checksums file"
-      ansible.builtin.uri:
-        url: "{{ consul_exporter_checksums_url }}"
-        return_content: true
-      register: __checksums
-      failed_when: false
-      delegate_to: "{{ 'localhost' if consul_exporter_dl_executor == 'localhost' else omit }}"
+    - name: "Create temporary directory on localhost"
+      ansible.builtin.tempfile:
+        state: directory
+        path: "{{ consul_exporter_temp_dir }}"
+        prefix: consul_exporter_
+      register: __consul_exporter_tmp_local
+      delegate_to: localhost
+      become: false
+      changed_when: false
+      check_mode: false
       when:
-        - consul_exporter_verify_checksum
         - consul_exporter_install_origin == "internet"
+        - consul_exporter_dl_executor == "localhost"
 
-    - name: "Extract expected checksum for this package"
-      ansible.builtin.set_fact:
-        __consul_exporter_expected_sha256: >-
-          {{ (__checksums.content | default('')).splitlines()
-             | select('search', consul_exporter_pkg_name)
-             | map('regex_replace', '^([0-9a-f]+)\s.*$', '\1')
-             | first | default('') }}
-      when:
-        - consul_exporter_verify_checksum
-        - consul_exporter_install_origin == "internet"
-        - __checksums.content is defined
-
-    - name: "Download binary by host"
+    - name: "Download archive by host"
       ansible.builtin.get_url:
-        url: "{{ consul_exporter_dl_url }}"
-        dest: "{{ consul_exporter_temp_dir }}/{{ consul_exporter_pkg_name }}"
-        checksum: "{{ 'sha256:' + __consul_exporter_expected_sha256 if (consul_exporter_verify_checksum and __consul_exporter_expected_sha256 is defined and __consul_exporter_expected_sha256 | length > 0) else omit }}"
+        url: "{{ consul_exporter_dl_url | trim }}"
+        dest: "{{ __consul_exporter_tmp.path }}/{{ consul_exporter_pkg_name }}"
+        checksum: "{{ ('sha256:' ~ consul_exporter_checksums_url) if consul_exporter_verify_checksum | bool else omit }}"
         timeout: 60
         mode: "0644"
+      register: __consul_exporter_download
+      retries: 3
+      delay: 5
+      until: __consul_exporter_download is success
+      changed_when: false
+      check_mode: false
       when:
         - consul_exporter_install_origin == "internet"
         - consul_exporter_dl_executor == "host"
 
-    - name: "Download binary by localhost"
+    - name: "Download archive by localhost"
       ansible.builtin.get_url:
-        url: "{{ consul_exporter_dl_url }}"
-        dest: "{{ consul_exporter_temp_dir }}/{{ consul_exporter_pkg_name }}"
-        checksum: "{{ 'sha256:' + __consul_exporter_expected_sha256 if (consul_exporter_verify_checksum and __consul_exporter_expected_sha256 is defined and __consul_exporter_expected_sha256 | length > 0) else omit }}"
+        url: "{{ consul_exporter_dl_url | trim }}"
+        dest: "{{ __consul_exporter_tmp_local.path }}/{{ consul_exporter_pkg_name }}"
+        checksum: "{{ ('sha256:' ~ consul_exporter_checksums_url) if consul_exporter_verify_checksum | bool else omit }}"
         timeout: 60
         mode: "0644"
+      register: __consul_exporter_download
+      retries: 3
+      delay: 5
+      until: __consul_exporter_download is success
       delegate_to: localhost
+      become: false
+      changed_when: false
+      check_mode: false
       when:
         - consul_exporter_install_origin == "internet"
         - consul_exporter_dl_executor == "localhost"
 
-    - name: "Copy downloaded archive from localhost to target host"
+    - name: "Copy archive from localhost to host"
       ansible.builtin.copy:
-        src: "{{ consul_exporter_temp_dir }}/{{ consul_exporter_pkg_name }}"
-        dest: "{{ consul_exporter_temp_dir }}/{{ consul_exporter_pkg_name }}"
+        src: "{{ consul_exporter_local_files if consul_exporter_install_origin == 'local' else __consul_exporter_tmp_local.path ~ '/' ~ consul_exporter_pkg_name }}"
+        dest: "{{ __consul_exporter_tmp.path }}/{{ consul_exporter_pkg_name }}"
         mode: "0644"
-      when:
-        - consul_exporter_install_origin == "internet"
-        - consul_exporter_dl_executor == "localhost"
+      changed_when: false
+      check_mode: false
+      when: consul_exporter_install_origin == "local" or consul_exporter_dl_executor == "localhost"
 
     - name: "Unarchive"
       ansible.builtin.unarchive:
-        src: "{{ consul_exporter_temp_dir }}/{{ consul_exporter_pkg_name }}"
-        dest: "{{ consul_exporter_temp_dir }}/{{ role_path | basename }}"
-        extra_opts: [--strip-components=1]
+        src: "{{ __consul_exporter_tmp.path }}/{{ consul_exporter_pkg_name }}"
+        dest: "{{ __consul_exporter_tmp.path }}"
         remote_src: true
-        mode: "0644"
+        extra_opts: [--strip-components=1]
+      changed_when: false
+      check_mode: false
 
     - name: "Install binary"
       ansible.builtin.copy:
-        src: "{{ consul_exporter_temp_dir }}/{{ role_path | basename }}/consul_exporter"
+        src: "{{ __consul_exporter_tmp.path }}/consul_exporter"
         dest: "{{ consul_exporter_install_dir }}/{{ consul_exporter_bin_name }}"
         remote_src: true
-        owner: "root"
-        group: "{{ consul_exporter_group }}"
+        owner: root
+        group: root
         mode: "0755"
-      notify: Restart consul_exporter
+      notify: "Restart consul_exporter"
 
-    - name: "Clean up temp archive and extraction dir"
+  always:
+    - name: "Remove temporary directory"
       ansible.builtin.file:
-        path: "{{ item }}"
+        path: "{{ __consul_exporter_tmp.path }}"
         state: absent
-      loop:
-        - "{{ consul_exporter_temp_dir }}/{{ consul_exporter_pkg_name }}"
-        - "{{ consul_exporter_temp_dir }}/{{ role_path | basename }}"
-      when: consul_exporter_cleanup_tmp
+      changed_when: false
+      check_mode: false
+      when:
+        - __consul_exporter_tmp.path is defined
+        - consul_exporter_cleanup_tmp | bool
+
+    - name: "Remove temporary directory on localhost"
+      ansible.builtin.file:
+        path: "{{ __consul_exporter_tmp_local.path }}"
+        state: absent
+      delegate_to: localhost
+      become: false
+      changed_when: false
+      check_mode: false
+      when:
+        - __consul_exporter_tmp_local.path is defined
+        - consul_exporter_cleanup_tmp | bool

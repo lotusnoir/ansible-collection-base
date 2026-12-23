@@ -1,7 +1,9 @@
 ---
+# A service installed in the same check run does not exist: it cannot be restarted
 - name: Reload tehtris
-  ansible.builtin.systemd:
+  ansible.builtin.systemd_service:
     name: "{{ tehtris_service_name }}"
     state: restarted
     daemon_reload: true
   become: true
+  when: not ansible_check_mode

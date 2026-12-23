@@ -1,151 +1,172 @@
 ---
+# --binary-only: the version must be known even when the daemon is stopped
 - name: "Get current version"
-  ansible.builtin.shell: |
-    set -o pipefail
-    /usr/bin/elastic-agent version | grep -oP 'Binary: \K[0-9.]+'
-  args:
-    executable: /bin/bash
+  ansible.builtin.command: /usr/bin/elastic-agent version --binary-only
   changed_when: false
+  failed_when: false
+  check_mode: false
   register: __installed_version
   when: __installed_bin.stat.exists
 
 - name: "Get latest tag"
   ansible.builtin.uri:
     url: "{{ _elastic_agent_release_api_url }}"
-  failed_when: false
+  check_mode: false
   register: __github_latest
+  retries: 3
+  delay: 10
+  until: __github_latest is success
   when:
     - elastic_agent_version == 'latest'
     - elastic_agent_install_origin == "internet"
 
-- name: "Replace version fact to latest"
+# A dedicated fact: set_fact cannot override elastic_agent_version when it comes from role or extra vars
+- name: "Set version to install"
   ansible.builtin.set_fact:
-    elastic_agent_version: "{{ __github_latest.json.tag_name | default(_elastic_agent_default_version) | replace('v', '') }}"
-  when:
-    - elastic_agent_version == 'latest'
-    - elastic_agent_install_origin == "internet"
+    __elastic_agent_version: "{{ __github_latest.json.tag_name | regex_replace('^v', '') if __github_latest is not skipped else elastic_agent_version }}"
 
+# Output is "Binary: 9.0.3 (build: ...)"
 - name: "Install tasks"
-  when:
-    - not __installed_bin.stat.exists
-      or elastic_agent_version not in __installed_version.stdout | default('')
-      or elastic_agent_install_force
+  when: elastic_agent_install_force | bool or
+        (__installed_version.stdout | default('', true)).split()[1:2] != [__elastic_agent_version]
+  vars:
+    __elastic_agent_url: >-
+      {{ elastic_agent_dl_url | replace('latest', __elastic_agent_version) if elastic_agent_version == 'latest' else elastic_agent_dl_url }}
+    __elastic_agent_archive: "{{ __elastic_agent_url | basename }}"
   block:
-    - name: "Create user"
-      ansible.builtin.include_tasks: create_user.yml
-      when: elastic_agent_user != "root"
+    - name: "Installation pending (check mode)"
+      ansible.builtin.debug:
+        msg: "elastic-agent {{ __elastic_agent_version }} would be installed"
+      changed_when: true
+      when: ansible_check_mode
 
-    - name: "Create dirs"
-      ansible.builtin.file:
-        path: "{{ item | safe | trim }}"
-        state: directory
-        owner: "{{ elastic_agent_user }}"
-        group: "{{ elastic_agent_group }}"
-        mode: "0755"
-      loop:
-        - "{{ elastic_agent_temp_dir }}/{{ role_path | basename }}"
+    - name: "Download and install"
+      when: not ansible_check_mode
+      block:
+        - name: "Create user"
+          ansible.builtin.include_tasks: create_user.yml
+          when: elastic_agent_user != "root"
 
-    - name: "Installing requirements"
-      ansible.builtin.package:
-        name:
-          - bzip2
-          - gzip
-          - unzip
-          - tar
-        state: present
-      become: true
-      register: __pkg_result
-      retries: 12
-      delay: 10
-      until: __pkg_result is success
+        - name: "Installing requirements"
+          ansible.builtin.package:
+            name:
+              - bzip2
+              - gzip
+              - unzip
+              - tar
+            state: present
+          become: true
+          register: __pkg_result
+          retries: 12
+          delay: 10
+          until: __pkg_result is success
 
-    - name: "Copy local binary"
-      ansible.builtin.copy:
-        src: "{{ elastic_agent_local_files }}"
-        dest: "{{ elastic_agent_temp_dir }}/{{ elastic_agent_pkg_name }}"
-        mode: "0755"
-      when: elastic_agent_install_origin == "local"
+        - name: "Create temporary directory"
+          ansible.builtin.tempfile:
+            state: directory
+            path: "{{ elastic_agent_temp_dir }}"
+            prefix: elastic_agent_
+          register: __elastic_agent_tmp
+          changed_when: false
 
-    - name: "Download binary by host"
-      ansible.builtin.get_url:
-        url: "{{ elastic_agent_dl_url }}"
-        dest: "{{ elastic_agent_temp_dir }}/{{ elastic_agent_pkg_name }}"
-        timeout: 300
-        mode: "0644"
-        decompress: false
-        checksum: "sha512:{{ elastic_agent_dl_url }}.sha512"
-      register: __dl_result
-      retries: 3
-      delay: 5
-      until: __dl_result is success
-      when:
-        - elastic_agent_install_origin == "internet"
-        - elastic_agent_dl_executor == "host"
+        - name: "Copy local archive"
+          ansible.builtin.copy:
+            src: "{{ elastic_agent_local_files }}"
+            dest: "{{ __elastic_agent_tmp.path }}/{{ __elastic_agent_archive }}"
+            mode: "0600"
+          changed_when: false
+          when: elastic_agent_install_origin == "local"
 
-    - name: "Download binary by localhost"
-      ansible.builtin.get_url:
-        url: "{{ elastic_agent_dl_url }}"
-        dest: "{{ elastic_agent_temp_dir }}/{{ elastic_agent_pkg_name }}"
-        timeout: 300
-        mode: "0644"
-        decompress: false
-        checksum: "sha512:{{ elastic_agent_dl_url }}.sha512"
-      register: __dl_result
-      retries: 3
-      delay: 5
-      until: __dl_result is success
-      delegate_to: localhost
-      become: false
-      when:
-        - elastic_agent_install_origin == "internet"
-        - elastic_agent_dl_executor == "localhost"
+        - name: "Download archive by host"
+          ansible.builtin.get_url:
+            url: "{{ __elastic_agent_url }}"
+            dest: "{{ __elastic_agent_tmp.path }}/{{ __elastic_agent_archive }}"
+            timeout: 300
+            mode: "0600"
+            decompress: false
+            checksum: "sha512:{{ __elastic_agent_url }}.sha512"
+          register: __dl_result
+          retries: 3
+          delay: 5
+          until: __dl_result is success
+          changed_when: false
+          when:
+            - elastic_agent_install_origin == "internet"
+            - elastic_agent_dl_executor == "host"
 
-    - name: "Copy local binary"
-      ansible.builtin.copy:
-        src: "{{ elastic_agent_temp_dir }}/{{ elastic_agent_pkg_name }}"
-        dest: "{{ elastic_agent_temp_dir }}/{{ elastic_agent_pkg_name }}"
-        mode: "0755"
-      when:
-        - elastic_agent_install_origin == "internet"
-        - elastic_agent_dl_executor == "localhost"
+        # Kept on the controller: shared by all hosts
+        - name: "Download archive by localhost"
+          ansible.builtin.get_url:
+            url: "{{ __elastic_agent_url }}"
+            dest: "{{ elastic_agent_temp_dir }}/{{ __elastic_agent_archive }}"
+            timeout: 300
+            mode: "0644"
+            decompress: false
+            checksum: "sha512:{{ __elastic_agent_url }}.sha512"
+          register: __dl_result
+          retries: 3
+          delay: 5
+          until: __dl_result is success
+          delegate_to: localhost
+          become: false
+          changed_when: false
+          when:
+            - elastic_agent_install_origin == "internet"
+            - elastic_agent_dl_executor == "localhost"
 
-    - name: "Uninstall tasks if binary exist"
-      ansible.builtin.include_tasks: uninstall.yml
-      when: __installed_bin.stat.exists
+        - name: "Copy archive downloaded by localhost"
+          ansible.builtin.copy:
+            src: "{{ elastic_agent_temp_dir }}/{{ __elastic_agent_archive }}"
+            dest: "{{ __elastic_agent_tmp.path }}/{{ __elastic_agent_archive }}"
+            mode: "0600"
+          changed_when: false
+          when:
+            - elastic_agent_install_origin == "internet"
+            - elastic_agent_dl_executor == "localhost"
 
-    - name: "Unarchive"
-      ansible.builtin.unarchive:
-        src: "{{ elastic_agent_temp_dir }}/{{ elastic_agent_pkg_name }}"
-        dest: "{{ elastic_agent_temp_dir }}/{{ role_path | basename }}"
-        extra_opts: [--strip-components=1]
-        remote_src: true
-        owner: "{{ elastic_agent_user }}"
-        group: "{{ elastic_agent_group }}"
+        - name: "Create extraction directory"
+          ansible.builtin.file:
+            path: "{{ __elastic_agent_tmp.path }}/agent"
+            state: directory
+            mode: "0755"
+          changed_when: false
 
-    - name: "Install Elastic Agent"
-      become: true
-      ansible.builtin.shell: |
-        set -o pipefail
-        ./elastic-agent install --non-interactive {{ elastic_agent_install_flags }}
-      args:
-        chdir: "{{ elastic_agent_temp_dir }}/{{ role_path | basename }}"
-        executable: /bin/bash
-      # no_log: true
-      changed_when: false
+        - name: "Unarchive"
+          ansible.builtin.unarchive:
+            src: "{{ __elastic_agent_tmp.path }}/{{ __elastic_agent_archive }}"
+            dest: "{{ __elastic_agent_tmp.path }}/agent"
+            extra_opts: [--strip-components=1]
+            remote_src: true
+            owner: "{{ elastic_agent_user }}"
+            group: "{{ elastic_agent_group }}"
+          changed_when: false
 
-    - name: "Create dirs"
-      ansible.builtin.file:
-        path: "{{ item | safe | trim }}"
-        state: directory
-        owner: "{{ elastic_agent_user }}"
-        group: "{{ elastic_agent_group }}"
-        mode: "0755"
-      loop:
-        - "{{ elastic_agent_config_path }}/inputs.d"
+        # Only once the new version is downloaded and unpacked
+        - name: "Uninstall tasks if binary exist"
+          ansible.builtin.include_tasks: uninstall.yml
+          when: __installed_bin.stat.exists
 
-    - name: "Set permissions on elastic-agent.service"
-      ansible.builtin.file:
-        path: /etc/systemd/system/elastic-agent.service
-        owner: root
-        group: root
-        mode: '0644'
+        # The flags usually hold an enrollment or service token
+        - name: "Install Elastic Agent"
+          become: true
+          ansible.builtin.shell: ./elastic-agent install --non-interactive {{ elastic_agent_install_flags }}
+          args:
+            chdir: "{{ __elastic_agent_tmp.path }}/agent"
+            executable: /bin/bash
+          no_log: "{{ elastic_agent_install_flags | length > 0 }}"
+          changed_when: true
+
+        - name: "Set permissions on elastic-agent.service"
+          ansible.builtin.file:
+            path: /etc/systemd/system/elastic-agent.service
+            owner: root
+            group: root
+            mode: '0644'
+
+      always:
+        - name: "Remove temporary directory"
+          ansible.builtin.file:
+            path: "{{ __elastic_agent_tmp.path }}"
+            state: absent
+          changed_when: false
+          when: __elastic_agent_tmp.path is defined

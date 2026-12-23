@@ -2,7 +2,7 @@
 galaxy_info:
   author: lotusnoir
   role_name: apps_snoopy
-  description: "Installs and configures Snoopy (a command/syscall logging sniffer, LD_PRELOAD based), either from the distribution's package repository or built from source, templates snoopy.ini, and enables it as an LD_PRELOAD hook via snoopyctl."
+  description: "Installs Snoopy, a library preloaded in every process (`/etc/ld.so.preload`) which logs the commands executed on the host, from packages or from source."
   license: "Apache License, Version 2.0"
   min_ansible_version: "2.8"
 

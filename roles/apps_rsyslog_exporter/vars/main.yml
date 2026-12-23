@@ -1,3 +1,28 @@
 ---
 _rsyslog_exporter_default_version: '1.1.0'
 _rsyslog_exporter_release_api_url: https://api.github.com/repos/prometheus-community/rsyslog_exporter/releases/latest
+
+# Release to install. "latest" is the tag given by GitHub, or without answer the installed version, or the default one
+_rsyslog_exporter_release: >-
+  {{ rsyslog_exporter_version if rsyslog_exporter_version != 'latest' or rsyslog_exporter_install_origin == 'local'
+     else (__rsyslog_exporter_latest.json.tag_name | default(_rsyslog_exporter_installed_version, true) | default(_rsyslog_exporter_default_version, true) | regex_replace('^v', '')) }}
+_rsyslog_exporter_installed_version: >-
+  {{ (__rsyslog_exporter_installed.stdout | default('') ~ __rsyslog_exporter_installed.stderr | default('')) | regex_findall('[vV]ersion=([0-9.]+)') | first | default('') }}
+
+# Naming of the release files, changed upstream in 1.2.0 ("latest" is only left with a local archive)
+_rsyslog_exporter_new_naming: "{{ _rsyslog_exporter_release != 'latest' and _rsyslog_exporter_release is version('1.2.0', '>=') }}"
+_rsyslog_exporter_arch: >-
+  {{ (_rsyslog_exporter_arch_map[ansible_facts.architecture] | default([ansible_facts.architecture] * 2))[1 if _rsyslog_exporter_new_naming else 0] }}
+_rsyslog_exporter_archive: >-
+  {{ ('rsyslog_exporter-%s.%s-%s.tar.gz' if _rsyslog_exporter_new_naming else 'rsyslog_exporter_%s_%s_%s.tar.gz')
+     | format(_rsyslog_exporter_release, rsyslog_exporter_distrib, rsyslog_exporter_arch) }}
+_rsyslog_exporter_checksums_url: >-
+  https://github.com/prometheus-community/rsyslog_exporter/releases/download/v{{ _rsyslog_exporter_release }}/{{
+  'sha256sums.txt' if _rsyslog_exporter_new_naming else 'rsyslog_exporter_' ~ _rsyslog_exporter_release ~ '_checksums.txt' }}
+
+# Architecture name before 1.2.0, since 1.2.0
+_rsyslog_exporter_arch_map:
+  x86_64: ["x86_64", "amd64"]
+  aarch64: ["arm64", "arm64"]
+  armv7l: ["armv6", "armv7"]
+  armv6l: ["armv6", "armv6"]

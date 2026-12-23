@@ -3,3 +3,5 @@
   ansible.builtin.service:
     name: "{{ _vmwaretools_svc_name }}"
     state: restarted
+  # In check mode, the service does not exist before the first install
+  when: not ansible_check_mode

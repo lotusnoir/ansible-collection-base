@@ -1,0 +1,20 @@
+---
+# The profile of rsyslogd (enforced on Ubuntu since 23.04) does not let it run the exporter
+- name: "Check if the rsyslogd AppArmor profile can be extended"
+  ansible.builtin.stat:
+    path: /etc/apparmor.d/rsyslog.d
+  register: __apparmor_dir
+
+- name: "Allow rsyslogd to run the exporter in AppArmor"
+  ansible.builtin.copy:
+    content: |
+      {{ rsyslog_exporter_install_dir }}/{{ rsyslog_exporter_bin_name }} Ux,
+      signal (send) peer=unconfined,
+    dest: /etc/apparmor.d/rsyslog.d/rsyslog_exporter
+    owner: root
+    group: root
+    mode: "0644"
+  when: __apparmor_dir.stat.isdir | default(false)
+  notify:
+    - "Reload rsyslogd AppArmor profile"
+    - "Restart rsyslog"

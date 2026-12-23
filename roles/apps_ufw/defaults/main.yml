@@ -3,6 +3,7 @@
 ufw_install_repo: true
 
 ### Rules
+# At least an SSH rule is needed: the role refuses to enable a firewall without any rule
 ufw_rules: []
 #  - { from_ip: "127.0.0.1/8", rule: allow, comment: "Allow localhost" }
 #  - { from_ip: "0.0.0.0/0", to_port: 22, proto: "tcp", rule: "allow", comment: "bastion / ssh" }

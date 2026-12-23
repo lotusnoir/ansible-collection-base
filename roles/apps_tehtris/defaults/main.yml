@@ -2,9 +2,12 @@
 ### Install
 tehtris_version: 1.8.0
 tehtris_force_install: false
-tehtris_install_method: url
+tehtris_install_method: url  # or file
+# file: installer on the controller, or its directory
 tehtris_install_path: ""
+# url: installer URL, and optional checksum (sha256:xxx)
 tehtris_install_url: ""
+tehtris_install_checksum: ""
 tehtris_tmp_path: "/tmp"
 tehtris_user: root
 tehtris_group: root

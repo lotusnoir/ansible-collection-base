@@ -6,7 +6,7 @@ elastic_agent_install_force: false
 ### SRC install
 elastic_agent_group: "root"
 elastic_agent_user: "root"
-elastic_agent_install_origin: internet  # or internet
+elastic_agent_install_origin: internet  # or local
 elastic_agent_dl_executor: host  # or localhost
 elastic_agent_version: "9.0.3"  # or latest
 elastic_agent_distrib: "linux"

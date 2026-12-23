@@ -15,11 +15,21 @@
 
 Deploy [consul_exporter](https://github.com/prometheus/consul_exporter/) to expose consul metrics to prometheus.
 
-Installs consul_exporter from upstream GitHub release tarballs (no package repository available upstream), runs it as a dedicated unprivileged system user under systemd, and optionally verifies the downloaded archive against the upstream SHA256 checksums file.
+Installs consul_exporter from upstream GitHub release tarballs (no package repository available upstream), runs it as a dedicated unprivileged system user under systemd, and checks the downloaded archive against the upstream SHA256 checksums file.
 
 ## Requirements
 - Outbound HTTPS access to github.com and api.github.com (or a local copy of the release tarball, see `consul_exporter_install_origin: local`)
-- `unzip`, `tar`, `ca-certificates` (installed automatically by the role if missing)
+- `tar`, `ca-certificates` (installed automatically by the role if missing)
+
+## Supported platforms
+
+| OS | Versions |
+|----|----------|
+| Ubuntu | jammy, noble, resolute |
+| Debian | bullseye, bookworm, trixie |
+| Rocky | 8, 9, 10 |
+| OracleLinux | 8, 9, 10 |
+| RedHat | 8, 9, 10 |
 
 ## Role variables
 
@@ -34,7 +44,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 | `consul_exporter_start_service` | `true` | Start and enable the systemd service after configuration. |
 | `consul_exporter_install_dir` | `/usr/local/bin` | Directory where the `consul_exporter` binary is installed. |
 | `consul_exporter_bin_name` | `consul_exporter` | Name of the installed binary. |
-| `consul_exporter_arch` | `amd64` | CPU architecture of the release tarball to download. |
+| `consul_exporter_arch` | auto-detected | CPU architecture of the release tarball, from `ansible_facts.architecture` (`x86_64`→`amd64`, `aarch64`→`arm64`, ...). |
 
 ### Source install
 
@@ -49,9 +59,9 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 | `consul_exporter_pkg_name` | `consul_exporter-{{ consul_exporter_version }}.{{ consul_exporter_distrib }}-{{ consul_exporter_arch }}.tar.gz` | Computed release tarball filename. |
 | `consul_exporter_dl_url` | GitHub releases URL | Full download URL for the release tarball. |
 | `consul_exporter_checksums_url` | GitHub releases `sha256sums.txt` URL | URL of the upstream checksums file used to verify the downloaded archive. |
-| `consul_exporter_verify_checksum` | `true` | Verify the downloaded tarball against the upstream SHA256 checksum before extracting it. |
-| `consul_exporter_temp_dir` | `/tmp` | Temporary directory used to download and extract the archive. |
-| `consul_exporter_cleanup_tmp` | `true` | Remove the downloaded archive and extraction directory after a successful install. |
+| `consul_exporter_verify_checksum` | `true` | Check the downloaded tarball against `consul_exporter_checksums_url`. The role fails if the checksum is missing or different. A local tarball is not checked. |
+| `consul_exporter_temp_dir` | `/tmp` | Directory in which a temporary directory is created to download and extract the archive. |
+| `consul_exporter_cleanup_tmp` | `true` | Remove the temporary directory after the install. |
 | `consul_exporter_local_files` | `~/Downloads/shared-files/{{ role_path | basename }}/{{ consul_exporter_pkg_name }}` | Path to the local tarball when `consul_exporter_install_origin: local`. |
 
 ### Config
@@ -62,13 +72,15 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 | `consul_exporter_flags` | `--consul.agent-only` | Extra CLI flags passed to the `consul_exporter` binary. |
 | `consul_exporter_systemd_hardening` | `true` | Enable systemd sandboxing directives (`ProtectSystem`, `NoNewPrivileges`, etc.) in the unit file. |
 
-When `consul_exporter_version: latest`, the role queries the GitHub Releases API to resolve the actual version; set the `GITHUB_TOKEN` environment variable on the control node to avoid anonymous rate-limiting. If the API call fails, the role falls back to the last known-good version pinned in `vars/main.yml` and emits a warning.
+When `consul_exporter_version: latest`, the role queries the GitHub Releases API to resolve the actual version; set the `GITHUB_TOKEN` environment variable on the control node to avoid anonymous rate-limiting. If the API does not answer, the role keeps the installed version, or installs the default one of `vars/main.yml`, and displays a warning.
 
 ### Notes
 
 > Only the `src` install method is implemented; there is no OS package or container-based install path.
 >
-> Checksum verification requires the upstream `sha256sums.txt` asset to exist for the requested version; if it is missing, the download proceeds without verification.
+> With a mirror (`consul_exporter_dl_url`), set `consul_exporter_checksums_url` too, or `consul_exporter_verify_checksum: false`.
+>
+> The exporter queries consul on `http://localhost:8500`, add `--consul.server=...` to `consul_exporter_flags` for another address.
 >
 > The role does not open any firewall port automatically; expose `consul_exporter_port` (default 9106) through your own firewall role/playbook.
 >
@@ -118,12 +130,11 @@ Install from a locally staged tarball on air-gapped hosts, running as root.
   gather_facts: true
   roles:
     - role: ansible-apps_consul_exporter # or lotusnoir.base.apps_consul_exporter
-vars:
+  vars:
     consul_exporter_install_origin: local
     consul_exporter_user: root
     consul_exporter_group: root
     consul_exporter_local_files: "/opt/offline-pkgs/consul_exporter-0.13.0.linux-amd64.tar.gz"
-
 ```
 
 Always track the latest release and expose full Consul metrics (not just agent-local).
@@ -136,7 +147,7 @@ Always track the latest release and expose full Consul metrics (not just agent-l
   gather_facts: true
   roles:
     - role: ansible-apps_consul_exporter # or lotusnoir.base.apps_consul_exporter
-vars:
+  vars:
     consul_exporter_version: latest
     consul_exporter_flags: ""
     consul_exporter_port: "9107"

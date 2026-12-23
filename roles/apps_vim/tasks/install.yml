@@ -92,7 +92,7 @@
     - item.enabled
     - vim_default_pathogen_plugins_install
 
-- name: "Deploying vim cumtom plugins from Git"
+- name: "Deploying vim custom plugins from Git"
   ansible.builtin.git:
     dest: "{{ vim_pathogen_dir }}/bundle/{{ item.name }}"
     repo: "{{ item.url }}"
@@ -121,7 +121,7 @@
 
 - name: "Ensure bundle tree readable"
   ansible.builtin.file:
-    path: "/usr/share/vim/addons/bundle/"
+    path: "{{ vim_pathogen_dir }}/bundle/"
     mode: u=rwX,g=rX,o=rX
     recurse: true
   when:

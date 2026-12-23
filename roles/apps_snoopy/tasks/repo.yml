@@ -1,0 +1,19 @@
+---
+- name: "Debian tasks"
+  ansible.builtin.include_tasks: setup-debian.yml
+  when: ansible_facts.os_family == 'Debian'
+
+- name: "Redhat tasks"
+  ansible.builtin.include_tasks: setup-redhat.yml
+  when: ansible_facts.os_family == 'RedHat'
+
+- name: "Install snoopy package"
+  ansible.builtin.package:
+    name: "snoopy"
+    state: present
+  register: __pkg_result
+  retries: 12
+  delay: 10
+  until: __pkg_result is success
+  # In check mode, the repository has not been added
+  when: not ansible_check_mode

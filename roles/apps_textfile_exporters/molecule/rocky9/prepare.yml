@@ -20,3 +20,11 @@
         state: started
         enabled: true
       when: ansible_facts.os_family == 'RedHat' and (ansible_facts.distribution_major_version | int) >= 9
+
+    - name: Create a script
+      ansible.builtin.copy:
+        content: |
+          #!/bin/bash
+          echo "metric{value=\"${VALUE}\"} 1"
+        dest: /usr/local/bin/existing_script.sh
+        mode: "0755"

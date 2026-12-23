@@ -13,14 +13,16 @@
     url: "{{ snoopy_repository_key }}"
     dest: /etc/apt/trusted.gpg.d/snoopy.asc
     mode: '0644'
-  when: snoopy_repository_key is defined and snoopy_repository_key|length > 0
+  when:
+    - snoopy_repository | length > 0
+    - snoopy_repository_key | length > 0
 
 - name: "DEBIAN | Add snoopy repo to apt list"
   ansible.builtin.apt_repository:
     repo: "{{ snoopy_repository }}"
     state: present
     filename: "{{ snoopy_repository_file }}"
-  when: snoopy_repository is defined and snoopy_repository|length > 0
+  when: snoopy_repository | length > 0
 
 - name: "DEBIAN | Update apt cache."
   ansible.builtin.apt:

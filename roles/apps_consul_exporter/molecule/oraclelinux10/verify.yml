@@ -35,11 +35,19 @@
             port: 9106
             timeout: 20
 
-        - name: Check urls code
-          ansible.builtin.uri:
-            url: "http://localhost:9106/metrics"
-            status_code: 200
-          register: __url_check
-          retries: 10
-          delay: 2
-          until: __url_check.status is defined and __url_check.status == 200
+    # No consul in the test: the exporter answers, and tells that consul is down
+    - name: Check metrics
+      ansible.builtin.uri:
+        url: http://127.0.0.1:9106/metrics
+        return_content: true
+      register: __metrics
+      retries: 10
+      delay: 2
+      until: __metrics.content is defined and __metrics.content is search('(?m)^consul_up 0$')
+
+    - name: Collect services
+      ansible.builtin.service_facts:
+
+    - name: Check service is enabled
+      ansible.builtin.assert:
+        that: ansible_facts.services['consul_exporter.service'].status == 'enabled'

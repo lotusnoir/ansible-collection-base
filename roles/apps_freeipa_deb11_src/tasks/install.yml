@@ -4,43 +4,57 @@
     manager: auto
 
 - name: "Install if not present"
-  when: "'freeipa-common' not in ansible_facts.packages"
+  when: freeipa_client_pkgs | difference(ansible_facts.packages) | length > 0
   block:
     - name: "DEBIAN11: Install FreeIPA required packages"
       ansible.builtin.package:
-        name: "{{ freeipa_client_pkgs_required }}"
+        name: "{{ freeipa_client_pkgs_required + ['xz-utils'] }}"
         state: present
-        update_cache: "{{ omit if (ansible_pkg_mgr == 'dnf') else 'yes' }}"
+        update_cache: true
       register: __pkg_result
       retries: 12
       delay: 10
       until: __pkg_result is success
 
-    - name: "DEBIAN11:  Ensure xz-utils is present"
-      ansible.builtin.package:
-        name: xz-utils
-        state: present
-      register: __pkg_result
-      retries: 12
-      delay: 10
-      until: __pkg_result is success
+    # Private directory: a predictable path in /tmp could be replaced by a local user before the installation
+    - name: "DEBIAN11: Install bundled deb packages"
+      block:
+        - name: "DEBIAN11: Create temporary directory"
+          ansible.builtin.tempfile:
+            state: directory
+            prefix: freeipa_
+          register: __freeipa_tmp
+          changed_when: false
+          check_mode: false
 
-    - name: "DEBIAN11: Copy freeipa deb files"
-      ansible.builtin.copy:
-        src: "{{ item }}"
-        dest: /tmp
-        mode: '0644'
-      with_items:
-        - "{{ freeipa_client_deb_pkgs }}"
+        - name: "DEBIAN11: Copy freeipa deb files"
+          ansible.builtin.copy:
+            src: "{{ item }}"
+            dest: "{{ __freeipa_tmp.path }}/"
+            mode: '0644'
+          loop: "{{ freeipa_client_deb_pkgs }}"
+          changed_when: false
+          check_mode: false
 
-    - name: "DEBIAN11: Install deb packages from the internet"
-      ansible.builtin.apt:
-        deb: "/tmp/{{ item }}"
-      register: __pkg_result
-      retries: 12
-      delay: 10
-      until: __pkg_result is success
-      environment:
-        PATH: /usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-      with_items:
-        - "{{ freeipa_client_deb_pkgs }}"
+        # Installed one by one, in dependency order
+        - name: "DEBIAN11: Install deb packages"
+          ansible.builtin.apt:
+            deb: "{{ __freeipa_tmp.path }}/{{ item }}"
+          register: __pkg_result
+          retries: 12
+          delay: 10
+          until: __pkg_result is success
+          environment:
+            PATH: /usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+          loop: "{{ freeipa_client_deb_pkgs }}"
+          # Each package depends on the previous one, which is not installed in check mode
+          when: not ansible_check_mode
+
+      always:
+        - name: "DEBIAN11: Remove temporary directory"
+          ansible.builtin.file:
+            path: "{{ __freeipa_tmp.path }}"
+            state: absent
+          changed_when: false
+          check_mode: false
+          when: __freeipa_tmp.path is defined

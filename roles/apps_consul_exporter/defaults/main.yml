@@ -6,7 +6,7 @@ consul_exporter_start_service: true
 
 consul_exporter_install_dir: "/usr/local/bin"
 consul_exporter_bin_name: "consul_exporter"
-consul_exporter_arch: "amd64"
+consul_exporter_arch: "{{ _consul_exporter_arch_map[ansible_facts.architecture] | default(ansible_facts.architecture, true) }}"
 
 ### SRC install
 consul_exporter_group: consul_exporter
@@ -16,9 +16,9 @@ consul_exporter_dl_executor: host  # or localhost
 
 consul_exporter_version: "0.13.0"  # or latest
 consul_exporter_distrib: "linux"
-consul_exporter_pkg_name: "consul_exporter-{{ consul_exporter_version }}.{{ consul_exporter_distrib }}-{{ consul_exporter_arch }}.tar.gz"
-consul_exporter_dl_url: "https://github.com/prometheus/consul_exporter/releases/download/v{{ consul_exporter_version }}/{{ consul_exporter_pkg_name }}"
-consul_exporter_checksums_url: "https://github.com/prometheus/consul_exporter/releases/download/v{{ consul_exporter_version }}/sha256sums.txt"
+consul_exporter_pkg_name: "consul_exporter-{{ _consul_exporter_release }}.{{ consul_exporter_distrib }}-{{ consul_exporter_arch }}.tar.gz"
+consul_exporter_dl_url: "https://github.com/prometheus/consul_exporter/releases/download/v{{ _consul_exporter_release }}/{{ consul_exporter_pkg_name }}"
+consul_exporter_checksums_url: "https://github.com/prometheus/consul_exporter/releases/download/v{{ _consul_exporter_release }}/sha256sums.txt"
 consul_exporter_verify_checksum: true
 consul_exporter_temp_dir: "/tmp"
 consul_exporter_cleanup_tmp: true

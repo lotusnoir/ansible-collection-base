@@ -1,0 +1,39 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  any_errors_fatal: true
+  tasks:
+    - name: "Verify tasks"
+      when: not (ansible_facts.os_family in ['RedHat', 'Rocky', 'OracleLinux'] and ansible_facts.distribution_major_version == '8')
+      block:
+        - name: Collect packages as facts
+          ansible.builtin.package_facts:
+
+        - name: Check package installed
+          ansible.builtin.assert:
+            that:
+              - "'freeipa-client' in ansible_facts.packages"
+              - "'freeipa-common' in ansible_facts.packages"
+              - "'python3-ipaclient' in ansible_facts.packages"
+              - "'python3-ipalib' in ansible_facts.packages"
+
+    - name: Run ipa-client-install
+      ansible.builtin.command: /usr/sbin/ipa-client-install --version
+      register: __ipa_version
+      changed_when: false
+      failed_when: "'4.9.7' not in __ipa_version.stdout"
+
+    - name: Check no package is broken
+      ansible.builtin.command: dpkg --audit
+      register: __dpkg_audit
+      changed_when: false
+      failed_when: __dpkg_audit.stdout | length > 0
+
+    - name: Search leftovers in /tmp
+      ansible.builtin.find:
+        paths: /tmp
+        patterns: ["*.deb", "freeipa_*"]
+        file_type: any
+      register: __ipa_leftovers
+      failed_when: __ipa_leftovers.matched > 0

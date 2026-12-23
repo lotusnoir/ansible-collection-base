@@ -1,0 +1,29 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  any_errors_fatal: true
+  tasks:
+    - name: Read /etc/ld.so.preload
+      ansible.builtin.command: cat /etc/ld.so.preload
+      register: __snoopy_preload
+      changed_when: false
+      failed_when: __snoopy_preload.stdout_lines != ['/usr/local/lib/libsnoopy.so']
+
+    - name: Run a command
+      ansible.builtin.command: /bin/echo snoopy_molecule
+      register: __snoopy_echo
+      changed_when: false
+      failed_when: __snoopy_echo.stderr | length > 0
+
+    - name: Check the command is logged
+      ansible.builtin.command: grep "cmdline=/bin/echo snoopy_molecule" /var/log/snoopy.log
+      changed_when: false
+
+    - name: Search leftovers of the build
+      ansible.builtin.find:
+        paths: /tmp
+        patterns: "snoopy*"
+        file_type: any
+      register: __snoopy_leftovers
+      failed_when: __snoopy_leftovers.matched > 0

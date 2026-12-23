@@ -1,14 +1,17 @@
 ---
+- name: Stop Elastic Agent
+  ansible.builtin.systemd_service:
+    name: elastic-agent
+    state: stopped
+  register: __elastic_agent_stop
+  failed_when:
+    - __elastic_agent_stop is failed
+    - "'Could not find the requested service' not in __elastic_agent_stop.msg | default('')"
+
 - name: Remove Elastic Agent directory
   ansible.builtin.file:
     path: "{{ elastic_agent_config_path }}"
     state: absent
-
-- name: Stop Elastic Agent
-  ansible.builtin.systemd:
-    name: elastic-agent
-    state: stopped
-  failed_when: false
 
 - name: Remove systemd unit
   ansible.builtin.file:
@@ -16,5 +19,5 @@
     state: absent
 
 - name: Reload systemd
-  ansible.builtin.systemd:
+  ansible.builtin.systemd_service:
     daemon_reload: true

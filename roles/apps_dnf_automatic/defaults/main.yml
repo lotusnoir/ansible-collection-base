@@ -49,7 +49,8 @@ dnf_automatic_reboot_dependencies: yum-utils
 dnf_automatic_reboot_on_calendar: "03:00"
 dnf_automatic_reboot_accuracy_sec: "15s"
 dnf_automatic_reboot_description: "dnf-automatic-reboot"
-dnf_automatic_reboot_exec_start: "/bin/bash -c '/bin/needs-restarting -r || /sbin/reboot'"
+# needs-restarting returns 1 when a reboot is required ("$$" is a "$" escaped for systemd)
+dnf_automatic_reboot_exec_start: "/bin/bash -c '/bin/needs-restarting -r; [ $$? -ne 1 ] || /sbin/reboot'"
 
-# Timer time
+# Daily run time (HH:MM)
 dnf_automatic_timer_on_calendar: "6:00"

@@ -9,3 +9,5 @@
     name: "{{ _chrony_service }}"
     state: restarted
   become: true
+  # In check mode, the service does not exist before the first install
+  when: not ansible_check_mode

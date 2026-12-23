@@ -1,0 +1,50 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  any_errors_fatal: true
+  tasks:
+    - name: "Verify tasks"
+      when: not (ansible_facts.os_family in ['RedHat', 'Rocky', 'OracleLinux'] and ansible_facts.distribution_major_version == '8')
+      block:
+        - name: Collect packages as facts
+          ansible.builtin.package_facts:
+
+        - name: Check package installed
+          ansible.builtin.assert:
+            that:
+              - "'ufw' in ansible_facts.packages"
+
+    # Also fails if before.rules or after.rules cannot be loaded
+    - name: Reload firewall
+      ansible.builtin.command: ufw reload
+      changed_when: false
+
+    - name: Read firewall status
+      ansible.builtin.command: ufw status verbose
+      register: __ufw_status
+      changed_when: false
+
+    - name: Read loaded rules
+      ansible.builtin.command: iptables -S
+      register: __ufw_iptables
+      changed_when: false
+
+    - name: Check firewall is active and SSH is allowed
+      ansible.builtin.assert:
+        that:
+          - "'Status: active' in __ufw_status.stdout"
+          - "'deny (incoming)' in __ufw_status.stdout"
+          - __ufw_status.stdout is search('22/tcp\s+ALLOW')
+          - "'-P INPUT DROP' in __ufw_iptables.stdout_lines"
+          - __ufw_iptables.stdout is search('--dport 22 ')
+          - __ufw_iptables.stdout is search('ufw-before-input .*--dport 4242 ')
+          - "'-A DOCKER-USER -j ufw-user-forward' in __ufw_iptables.stdout_lines"
+
+    - name: Check service is enabled
+      ansible.builtin.service:
+        name: ufw
+        enabled: true
+      check_mode: true
+      register: __ufw_service
+      failed_when: __ufw_service is changed

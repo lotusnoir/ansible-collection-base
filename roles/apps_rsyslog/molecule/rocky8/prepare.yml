@@ -21,26 +21,38 @@
         enabled: true
       when: ansible_facts.os_family == 'RedHat' and (ansible_facts.distribution_major_version | int) >= 9
 
-    - name: Ensure chrony override directory exists
-      ansible.builtin.file:
-        path: /etc/systemd/system/rsyslog.service.d/
-        state: directory
-        mode: "0755"
+    - name: "MOLECULE: Prepare rsyslog for containers"
       when: ansible_facts.os_family == 'RedHat'
+      block:
+        - name: "MOLECULE: Install rsyslog"
+          ansible.builtin.dnf:
+            name: rsyslog
+            state: present
 
-    - name: "MOLECULE: Workaround rsyslog capng_apply failure in nested containers"
-      ansible.builtin.copy:
-        dest: /etc/systemd/system/rsyslog.service.d/override.conf
-        content: |
-          [Service]
-          CapabilityBoundingSet=
-          NoNewPrivileges=no
-        mode: '0644'
-      when: ansible_facts.os_family == 'RedHat'
+        - name: "MOLECULE: Copy rsyslogd out of reach of the AppArmor profile of the host"
+          ansible.builtin.copy:
+            src: /usr/sbin/rsyslogd
+            dest: /usr/local/sbin/rsyslogd-molecule
+            remote_src: true
+            mode: "0755"
 
-    - name: "MOLECULE: Reload systemd after override"
-      ansible.builtin.systemd:
-        daemon_reload: true
-      when: ansible_facts.os_family == 'RedHat'
-  roles:
-    - role: lotusnoir.system_repo_epel
+        - name: "MOLECULE: Create rsyslog override directory"
+          ansible.builtin.file:
+            path: /etc/systemd/system/rsyslog.service.d/
+            state: directory
+            mode: "0755"
+
+        - name: "MOLECULE: Override rsyslog service"
+          ansible.builtin.copy:
+            dest: /etc/systemd/system/rsyslog.service.d/override.conf
+            content: |
+              [Service]
+              CapabilityBoundingSet=
+              NoNewPrivileges=no
+              ExecStart=
+              ExecStart=/usr/local/sbin/rsyslogd-molecule -n
+            mode: '0644'
+
+        - name: "MOLECULE: Reload systemd after override"
+          ansible.builtin.systemd:
+            daemon_reload: true

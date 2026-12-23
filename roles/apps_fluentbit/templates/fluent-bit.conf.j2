@@ -10,10 +10,10 @@
     # ============
     Parsers_File parsers.conf
 
-{% if fluentbit_http_server == "On" %}
+{% if fluentbit_http_server | bool %}
     # HTTP Server
     # ===========
-    HTTP_Server  {{ fluentbit_http_server }}
+    HTTP_Server  On
     HTTP_Listen  {{ fluentbit_http_bind }}
     HTTP_Port    {{ fluentbit_http_port }}
 {% endif %}
@@ -82,7 +82,7 @@
     Refresh_Interval {{ input.refresh_interval }}
 {% endif %}
 {% if input.ignore_older is defined %}
-    Ignore_Older {{ input.ignore_older }}	#help to not crash on start with too many open file
+    Ignore_Older {{ input.ignore_older }}
 {% endif %}
 {% if input.mem_buf_limit is defined %}
     Mem_Buf_Limit {{ input.mem_buf_limit }}

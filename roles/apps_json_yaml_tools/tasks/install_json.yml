@@ -2,11 +2,14 @@
 - name: "Check for binary"
   ansible.builtin.stat:
     path: "/usr/bin/jq"
-  changed_when: false
   register: __installed_jq_bin
 
 - name: "Install jq"
   ansible.builtin.package:
     name: jq
     state: present
+  register: __pkg_result
+  retries: 12
+  delay: 10
+  until: __pkg_result is success
   when: not __installed_jq_bin.stat.exists

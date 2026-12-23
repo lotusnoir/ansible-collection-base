@@ -9,14 +9,13 @@ textfile_exporters_install: "/opt/prometheus_textfile_exporters"
 
 textfile_exporters_content: []
 #  - name: "{{ textfile_exporters_install }}/vsphere_vm_attributes.sh"
-#    after: "#!/bin/bash"
+#    after: "#!/usr/bin/env bash"
+#    mode: "0700"  # default 0755, readable by every user
 #    content: |
-#      VSPHERE_URL="https://vcenter.xxxx.xxx"
+#      USE_VAULT="false"
+#      VSPHERE_SERVER="vcenter.xxxx.xxx"
 #      VSPHERE_USER="xxxxxxxxxxx"
-#      VSPHERE_PWD="xxxxxxxxxxx"
-#      VSPHERE_TEMPFILE_COOKIE="/tmp/cookie"
-#      METRIC_NAME="vsphere_vm_attributes"
-#      OUTPUT_FILE="/var/lib/node_exporter/vsphere_vm_attributes.prom"
+#      VSPHERE_PASS="xxxxxxxxxxx"
 
 textfile_exporter_cron: []
 # - name: "Check if sssd is properly working every 5min"

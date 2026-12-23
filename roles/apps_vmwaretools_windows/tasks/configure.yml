@@ -1,28 +1,26 @@
 ---
-- name: "Install and configure"
-  when:
-    - ansible_virtualization_type == "VMware"
-  block:
-    - name: "Find interface for primary subnet/ip"
-      ansible.builtin.set_fact:
-        private_interface: "{{ item.connection_name }}"
-      with_items: "{{ ansible_interfaces }}"
-      when:
-        - item.ipv4 is defined
-        - vmwaretools_primary_int_subnet in item.ipv4.address
+# ipv4 is null on an interface without address, and a list when there are several
+- name: "Find interface for primary subnet/ip"
+  ansible.builtin.set_fact:
+    private_interface: "{{ item.connection_name }}"
+  loop: "{{ ansible_facts.interfaces }}"
+  loop_control:
+    label: "{{ item.connection_name }}"
+  when: >-
+    [item.ipv4 | default({}, true)] | flatten | selectattr('address', 'defined') | map(attribute='address')
+    | select('search', vmwaretools_primary_int_subnet | regex_escape) | list | length > 0
 
-    - name: "Configure config file"
-      ansible.windows.win_template:
-        src: "tools.conf.j2"
-        dest: 'C:\ProgramData\VMware\VMware Tools\tools.conf'
-      when:
-        - wmwaretools_config is defined
-        - wmwaretools_config | length > 0
-      notify: "Restart vmwaretools windows"
-# - name: Copy a single file
-#   ansible.windows.win_copy:
-#     src: Disable-IPv6Components.ps1
-#     dest: C:\Temp\test.ps1
-#
-# - name: windows test command
-#   win_shell: C:\Temp\test.ps1
+# The key using it is then left out of tools.conf
+- name: "No interface in the primary subnet"
+  ansible.builtin.set_fact:
+    private_interface: ""
+  when: private_interface is not defined
+
+- name: "Configure config file"
+  ansible.windows.win_template:
+    src: "tools.conf.j2"
+    dest: 'C:\ProgramData\VMware\VMware Tools\tools.conf'
+  when:
+    - wmwaretools_config is defined
+    - wmwaretools_config | length > 0
+  notify: "Restart vmwaretools windows"

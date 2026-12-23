@@ -7,9 +7,10 @@
 
 - name: "Creating user"
   ansible.builtin.user:
-    createhome: false
+    create_home: false
     group: "{{ consul_agent_group }}"
     name: "{{ consul_agent_user }}"
     shell: /bin/false
     system: true
   become: true
+  when: consul_agent_user != "root"

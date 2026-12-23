@@ -1,31 +1,50 @@
 ---
-- name: "Check if vmwaretools is installed"
-  ansible.windows.win_stat:
-    path: 'C:\Program Files\VMware\VMware Tools\vmtoolsd.exe'
-  register: _vmwaretools_is_installed
-
-- name: "Check current VMwaretools version"
-  ansible.windows.win_command: '"C:\Program Files\VMware\VMware Tools\vmtoolsd.exe" --version'
-  failed_when: false
-  changed_when: false
-  register: _vmwaretools_version_check
-
-- name: "Download and unarchive VMwaretools"
-  when:
-    - not _vmwaretools_is_installed.stat.exists
+- name: "Install and configure"
+  when: ansible_facts.virtualization_type == "VMware"
   block:
-    - name: Create Directory if not exist
-      ansible.windows.win_file:
-        path: C:\temp
-        state: directory
+    - name: "Check if vmwaretools is installed"
+      ansible.windows.win_stat:
+        path: 'C:\Program Files\VMware\VMware Tools\vmtoolsd.exe'
+      register: _vmwaretools_is_installed
 
-    - name: Download exe to winbox
-      ansible.windows.win_get_url:
-        url: https://packages.vmware.com/tools/esx/latest/windows/x64/VMware-tools-11.1.1-16303738-x86_64.exe
-        dest: C:\temp\VMware-tools-11.1.1-16303738-x86_64.exe
+    - name: "Download and install VMwaretools"
+      when: not _vmwaretools_is_installed.stat.exists
+      block:
+        - name: Create temporary directory
+          ansible.windows.win_tempfile:
+            state: directory
+            prefix: vmwaretools_
+          register: __vmwaretools_tmp
+          changed_when: false
+          check_mode: false
 
-    - name: Install Vmware tools Silent
-      ansible.windows.win_command: C:\temp\VMware-tools-11.1.1-16303738-x86_64.exe /S /v "/qn REBOOT=R ADDLOCAL=ALL REMOVE=Hgfs"
+        - name: Download installer
+          ansible.windows.win_get_url:
+            url: "{{ vmwaretools_download_url }}"
+            dest: '{{ __vmwaretools_tmp.path }}\VMware-tools.exe'
+          register: __vmwaretools_download
+          until: __vmwaretools_download is succeeded
+          retries: 3
+          delay: 5
+          changed_when: false
+          check_mode: false
 
-- name: "Include tasks for configure"
-  ansible.builtin.import_tasks: "configure.yml"
+        # Return code 3010 (reboot required) is a success for win_package, the reboot is left to the caller
+        - name: Install Vmware tools Silent
+          ansible.windows.win_package:
+            path: '{{ __vmwaretools_tmp.path }}\VMware-tools.exe'
+            arguments: '/S /v "/qn REBOOT=R ADDLOCAL=ALL REMOVE=Hgfs"'
+            creates_path: 'C:\Program Files\VMware\VMware Tools\vmtoolsd.exe'
+            state: present
+
+      always:
+        - name: Remove temporary directory
+          ansible.windows.win_file:
+            path: "{{ __vmwaretools_tmp.path }}"
+            state: absent
+          changed_when: false
+          check_mode: false
+          when: __vmwaretools_tmp.path is defined
+
+    - name: "Include tasks for configure"
+      ansible.builtin.import_tasks: "configure.yml"

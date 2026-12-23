@@ -2,7 +2,7 @@
 galaxy_info:
   author: lotusnoir
   role_name: apps_ufw
-  description: "Installs and configures UFW (Uncomplicated Firewall): installs the package (adding EPEL on RedHat-family first), templates /etc/default/ufw, applies a declarative list of firewall rules, deploys Docker-aware before/after rules files, and enables the service."
+  description: "Installs UFW (Uncomplicated Firewall), from EPEL on RedHat family, configures it (`/etc/default/ufw`, `before.rules`, `after.rules`), applies a list of rules and enables the firewall."
   license: "Apache License, Version 2.0"
   min_ansible_version: "2.8"
 

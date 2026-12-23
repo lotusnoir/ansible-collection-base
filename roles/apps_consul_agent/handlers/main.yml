@@ -1,12 +1,9 @@
 ---
-- name: Reload systemd
-  ansible.builtin.systemd:
-    name: consul
-    daemon_reload: true
-  become: true
-
+# A service installed in the same check run does not exist: it cannot be restarted
 - name: Restart consul-agent
   ansible.builtin.service:
     name: consul
     state: restarted
-  when: consul_agent_start_service
+  when:
+    - consul_agent_start_service | bool
+    - not ansible_check_mode

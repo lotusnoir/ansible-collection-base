@@ -3,8 +3,20 @@
   hosts: all
   become: true
   any_errors_fatal: true
+  gather_facts: false
+
+  pre_tasks:
+    - name: Get minimal facts
+      ansible.builtin.setup:
+        gather_subset:
+          - '!all'
+          - distribution
 
   tasks:
     - name: Include role
       ansible.builtin.include_role:
         name: ansible-apps_wazuh_agent
+      vars:
+        wazuh_manager_ip: "127.0.0.1"
+        wazuh_registration_password: "molecule"
+        wazuh_agent_group: "molecule"

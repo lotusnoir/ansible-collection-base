@@ -1,23 +1,50 @@
 ---
-- name: "DEBIAN | Install gpg package."
-  ansible.builtin.package:
-    name: gpg
+# gpg is required by the apt_repository module
+- name: "DEBIAN | Install requirements"
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - gpg
     state: present
+    update_cache: true
   register: __pkg_result
   retries: 12
   delay: 10
   until: __pkg_result is success
 
+- name: "DEBIAN | Ensure key directory exists"
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
 - name: "DEBIAN | Add fluentbit apt signing key."
   ansible.builtin.get_url:
     url: "{{ fluentbit_repository_key }}"
-    dest: /etc/apt/trusted.gpg.d/fluentbit.asc
+    dest: "{{ _fluentbit_repository_keyring }}"
     mode: '0644'
   register: key_result
   retries: 12
   delay: 10
   until: key_result is success
   when: fluentbit_repository_key is defined and fluentbit_repository_key|length > 0
+
+# Previous versions of this role trusted the key for every repository: apt refuses the same repository with and without signed-by
+- name: "DEBIAN | Remove repository declared without signed-by"
+  ansible.builtin.apt_repository:
+    repo: "{{ fluentbit_repository | regex_replace('\\[[^]]*\\] ', '') }}"
+    state: absent
+    filename: "{{ fluentbit_repository_file }}"
+    update_cache: false
+  when: "'signed-by' in fluentbit_repository"
+
+- name: "DEBIAN | Remove key trusted for every repository"
+  ansible.builtin.file:
+    path: /etc/apt/trusted.gpg.d/fluentbit.asc
+    state: absent
+  when: "'signed-by' in fluentbit_repository"
 
 - name: "DEBIAN | Add fluentbit repo to apt list"
   ansible.builtin.apt_repository:

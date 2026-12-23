@@ -13,17 +13,46 @@
 
 ## Description
 
-Install sources for freeipa deb11
+Installs the FreeIPA client packages on Debian 11, which has no freeipa-client package, from the .deb files bundled with the role.
+
+When one of `freeipa_client_pkgs` is missing, the role installs the dependencies from the Debian repositories, then the FreeIPA 4.9.7 packages bundled in `files/`. It does not enroll the host: see `ansible-apps_freeipa_client`, which also installs these packages.
 
 ## Requirements
 
 none
 
+## Supported platforms
+
+| OS | Versions |
+|----|----------|
+| Debian | bullseye |
+
 ## Role variables
 
 See [variables](/defaults/main.yml) for the full list with raw defaults.
 
+### Install
+
+| Variable | Default | Description |
+|----------|---------|--------------|
+| `freeipa_client_pkgs` | `[freeipa-client, freeipa-common, sudo]` | Packages which must be present: the installation is skipped when all of them are. |
+
+Internal variables (`vars/debian-11.yml`): `freeipa_client_pkgs_required` (dependencies) and `freeipa_client_deb_pkgs` (bundled packages, in installation order).
+
+### Notes
+
+> The bundled packages are amd64 only and receive no security update.
+>
+
+## Tags
+
+| Tag | Scope |
+|-----|-------|
+| `always` | Entire role — no granular tags defined in this role. |
+
 ## Examples
+
+Install the FreeIPA client packages.
 
 ```yaml
 ---

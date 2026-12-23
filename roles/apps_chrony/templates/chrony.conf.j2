@@ -4,12 +4,8 @@
 # NTP Servers
 ##################################
 {% for item in chrony_ntp_servers %}
-{%   if item['options'] is not defined %}
-{{ item['type'] | default('server') }} {{ item['server'] }}
-{%   elif item['options'] is defined %}
-{{ item['type'] | default('server') }} {{ item['server'] }}{% for opt in item['options'] %} {{ opt['option'] }}{% if opt['val'] is defined %} {{ opt['val'] }}{% endif %}{% endfor %}
-
-{%   endif %}
+{%   set options = item['options'] | default([], true) %}
+{{ item['type'] | default('server') }} {{ item['server'] }}{% for opt in options %} {{ opt['option'] }}{% if opt['val'] is defined %} {{ opt['val'] }}{% endif %}{% endfor %}{{ ' burst' if chrony_burst_enabled | bool and 'burst' not in options | map(attribute='option') else '' }}
 {% endfor %}
 {% if (chrony_allow_hosts is defined and chrony_allow_hosts | length > 0) or (chrony_deny_hosts is defined and chrony_deny_hosts | length > 0) %}
 
@@ -37,7 +33,7 @@ keyfile {{ _chrony_keyfile }}
 # Initial Synchronisation
 ##################################
 makestep {{ chrony_makestep }}
-{% if chrony_dumponexit is sameas true %}
+{% if chrony_dumponexit | bool %}
 dumponexit
 {% endif %}
 {% if chrony_local_stratum is defined and chrony_local_stratum > 0 %}
@@ -53,7 +49,7 @@ cmdport {{ chrony_cmdport }}
 ##################################
 # Logs
 ##################################
-{% if chrony_noclientlog is sameas true %}
+{% if chrony_noclientlog | bool %}
 noclientlog
 {% endif %}
 log {{ chrony_log|join(' ') }}
@@ -65,7 +61,4 @@ logdir {{ chrony_logdir }}
 ##################################
 {% if chrony_rtcsync_enabled | bool %}
 rtcsync
-{% endif %}
-{% if chrony_burst_enabled | bool %}
-burst
 {% endif %}

@@ -21,6 +21,9 @@
           - name: 10-ignore-systemd-gpg
             content: |
               if ($programname == "systemd") and ($msg contains "Listening on GnuPG" or $msg contains "Closed GnuPG") then stop
+          - name: 10-ignore-molecule
+            content: |
+              if ($programname == "molecule_ignored") then stop
           - name: 20-apt
             content: |
               input(type="imfile"

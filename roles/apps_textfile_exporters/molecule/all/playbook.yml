@@ -16,3 +16,21 @@
     - name: Include role
       ansible.builtin.include_role:
         name: ansible-apps_textfile_exporters
+      vars:
+        textfile_exporters_urls:
+          - https://github.com/lotusnoir/prometheus-textfile_exporters.git
+        textfile_exporters_content:
+          - name: /opt/prometheus_textfile_exporters/vsphere_vm_attributes.sh
+            after: '#!/usr/bin/env bash'
+            mode: '0700'
+            content: |
+              VSPHERE_SERVER="vcenter.example.org"
+          - name: /usr/local/bin/existing_script.sh
+            after: '#!/bin/bash'
+            content: |
+              VALUE="molecule"
+        textfile_exporter_cron:
+          - name: Molecule test
+            job: /usr/local/bin/existing_script.sh | sponge /tmp/molecule.prom
+            minute: '*/5'
+            user: root

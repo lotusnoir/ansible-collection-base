@@ -8,14 +8,38 @@
   delay: 10
   until: __pkg_result is success
 
-- name: "BOOTSTRAP | Download last install script"
-  ansible.builtin.get_url:
-    url: "{{ salt_minion_bootstrap_url }}"
-    dest: "/tmp/bootstrap-salt.sh"
-    timeout: 120
-    mode: '0755'
-    force: true
+- name: "BOOTSTRAP | Install"
+  block:
+    - name: "BOOTSTRAP | Create temporary directory"
+      ansible.builtin.tempfile:
+        state: directory
+        path: "{{ salt_minion_temp_dir }}"
+        prefix: salt_minion_
+      register: __salt_minion_tmp
+      changed_when: false
 
-- name: "BOOTSTRAP | Run salt minion install script"
-  ansible.builtin.command: "/tmp/bootstrap-salt.sh stable {{ salt_minion_version }}"
-  changed_when: false
+    - name: "BOOTSTRAP | Download last install script"
+      ansible.builtin.get_url:
+        url: "{{ salt_minion_bootstrap_url }}"
+        checksum: "sha256:{{ salt_minion_bootstrap_url }}.sha256"
+        dest: "{{ __salt_minion_tmp.path }}/bootstrap-salt.sh"
+        timeout: 120
+        mode: '0700'
+      register: __salt_minion_script
+      retries: 3
+      delay: 10
+      until: __salt_minion_script is success
+      changed_when: false
+
+    - name: "BOOTSTRAP | Run salt minion install script"
+      ansible.builtin.command: "sh {{ __salt_minion_tmp.path }}/bootstrap-salt.sh stable {{ salt_minion_version }}"
+      changed_when: true
+      notify: Restart salt-minion
+
+  always:
+    - name: "BOOTSTRAP | Remove temporary directory"
+      ansible.builtin.file:
+        path: "{{ __salt_minion_tmp.path }}"
+        state: absent
+      changed_when: false
+      when: __salt_minion_tmp.path is defined

@@ -27,8 +27,10 @@
 # don't log noisy broadcast
 -A ufw-after-input -m addrtype --dst-type BROADCAST -j ufw-skip-to-policy-input
 
-{% if ufw_docker is sameas true %}
+{% if ufw_docker | bool %}
 # DOCKER REQUIEREMENTS
+:ufw-user-forward - [0:0]
+:ufw-docker-logging-deny - [0:0]
 :DOCKER-USER - [0:0]
 -A DOCKER-USER -j RETURN -s 10.0.0.0/8
 -A DOCKER-USER -j RETURN -s 172.16.0.0/12
@@ -41,6 +43,8 @@
 -A DOCKER-USER -j ufw-docker-logging-deny -p udp -m udp --dport 0:32767 -d 192.168.0.0/16
 -A DOCKER-USER -j ufw-docker-logging-deny -p udp -m udp --dport 0:32767 -d 10.0.0.0/8
 -A DOCKER-USER -j ufw-docker-logging-deny -p udp -m udp --dport 0:32767 -d 172.16.0.0/12
+-A ufw-docker-logging-deny -m limit --limit 3/min --limit-burst 10 -j LOG --log-prefix "[UFW DOCKER BLOCK] "
+-A ufw-docker-logging-deny -j DROP
 {% endif %}
 
 ## Custom ufw_after_rules

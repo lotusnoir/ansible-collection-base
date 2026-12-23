@@ -2,7 +2,7 @@
 galaxy_info:
   author: lotusnoir
   role_name: apps_vim
-  description: "Installs vim and templates a managed /etc/vim/vimrc.local (color scheme, Airline statusline theme), with an optional pathogen plugin manager setup that can deploy a curated list of community vim plugins from Git plus fully custom caller-defined plugins."
+  description: "Installs vim with a system-wide configuration (`/etc/vim/vimrc.local`), and optionally pathogen with a set of plugins cloned from Git."
   license: "Apache License, Version 2.0"
   min_ansible_version: "2.8"
 

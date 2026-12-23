@@ -34,7 +34,6 @@ cloudinit_cloudinitmodules:
   - ssh
 
 cloudinit_cloudconfigmodules:
-  - emit_upstart
   - ssh-import-id
   - locale
   - set-passwords

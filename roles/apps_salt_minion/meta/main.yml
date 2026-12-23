@@ -2,7 +2,7 @@
 galaxy_info:
   author: lotusnoir
   role_name: apps_salt_minion
-  description: "Install and configure salt-minion"
+  description: "Installs the Salt minion from the official Salt Project repository (apt/dnf) or with the official bootstrap script, optionally manages `/etc/salt/minion`, and starts and enables the service."
   license: "Apache License, Version 2.0"
   min_ansible_version: "2.8"
 

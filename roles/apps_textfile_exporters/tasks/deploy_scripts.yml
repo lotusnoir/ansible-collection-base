@@ -1,33 +1,107 @@
 ---
-- name: "Set temp dir name"
-  ansible.builtin.set_fact:
-    _textfile_exporters_temp_dir: "{{ item | basename }}"
+# The files are prepared on the controller: a single copy per host, custom lines included,
+# so that a script with custom lines is not overwritten then edited again at each run
+- name: "Prepare and copy scripts"
   tags:
     - deploy
     - scripts
+  block:
+    - name: "Create temporary directory locally"
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: textfile_exporters_
+      register: __textfile_exporters_tmp
+      delegate_to: localhost
+      become: false
+      run_once: true
+      changed_when: false
+      check_mode: false
 
-- name: "Checkout textfile exporter repository locally"
-  ansible.builtin.git:
-    repo: "{{ item }}"
-    dest: "/tmp/{{ _textfile_exporters_temp_dir }}"
-    update: true
-    # force: true
-  register: git_result
-  retries: 12
-  delay: 10
-  until: git_result is success
-  delegate_to: localhost
-  run_once: true
-  tags:
-    - deploy
-    - scripts
+    - name: "Checkout textfile exporter repositories locally"
+      ansible.builtin.git:
+        repo: "{{ item }}"
+        dest: "{{ __textfile_exporters_tmp.path }}/git/{{ __index }}"
+      loop: "{{ textfile_exporters_urls }}"
+      loop_control:
+        index_var: __index
+      register: __textfile_exporters_git
+      retries: 12
+      delay: 10
+      until: __textfile_exporters_git is success
+      delegate_to: localhost
+      become: false
+      run_once: true
+      changed_when: false
+      check_mode: false
 
-- name: "Copy textfile exporter scripts remotely"
-  ansible.builtin.copy:
-    src: "/tmp/{{ _textfile_exporters_temp_dir }}/"
-    dest: "{{ textfile_exporters_install }}/"
-    mode: "0755"
-    directory_mode: "0755"
-  tags:
-    - deploy
-    - scripts
+    - name: "Remove git metadata"
+      ansible.builtin.file:
+        path: "{{ __textfile_exporters_tmp.path }}/git/{{ __index }}/.git"
+        state: absent
+      loop: "{{ textfile_exporters_urls }}"
+      loop_control:
+        index_var: __index
+      delegate_to: localhost
+      become: false
+      run_once: true
+      changed_when: false
+      check_mode: false
+
+    # The last repository wins when several have a file of the same name
+    - name: "Gather the files of the host"
+      ansible.builtin.copy:
+        src: "{{ __textfile_exporters_tmp.path }}/git/{{ __index }}/"
+        dest: "{{ __textfile_exporters_tmp.path }}/{{ inventory_hostname }}/"
+        mode: "0755"
+        directory_mode: "0755"
+      loop: "{{ textfile_exporters_urls }}"
+      loop_control:
+        index_var: __index
+      delegate_to: localhost
+      become: false
+      changed_when: false
+      check_mode: false
+
+    - name: "Add custom lines in scripts"
+      ansible.builtin.blockinfile:
+        path: "{{ __file }}"
+        marker: "{{ item.marker | default('### ANSIBLE BLOCK {mark}') }}"
+        insertafter: "{{ item.after }}"
+        block: |
+          {{ item.content }}
+        mode: "{{ item.mode | default('0755') }}"
+      vars:
+        __file: "{{ item.name | replace(textfile_exporters_install, __textfile_exporters_tmp.path ~ '/' ~ inventory_hostname, 1) }}"
+      loop: "{{ textfile_exporters_content }}"
+      when:
+        - item.name.startswith(textfile_exporters_install ~ '/')
+        - __file is file
+      no_log: true
+      delegate_to: localhost
+      become: false
+      changed_when: false
+      check_mode: false
+
+    - name: "Copy textfile exporter scripts remotely"
+      ansible.builtin.copy:
+        src: "{{ __textfile_exporters_tmp.path }}/{{ inventory_hostname }}/"
+        dest: "{{ textfile_exporters_install }}/"
+        owner: root
+        group: root
+        mode: preserve
+        directory_mode: "0755"
+      register: __textfile_exporters_copy
+      # The custom lines can hold passwords
+      diff: "{{ textfile_exporters_content | length == 0 and ansible_diff_mode }}"
+
+  always:
+    - name: "Remove temporary directory"
+      ansible.builtin.file:
+        path: "{{ __textfile_exporters_tmp.path }}"
+        state: absent
+      delegate_to: localhost
+      become: false
+      run_once: true
+      changed_when: false
+      check_mode: false
+      when: __textfile_exporters_tmp.path is defined

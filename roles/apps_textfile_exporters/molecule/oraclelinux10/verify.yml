@@ -1,0 +1,40 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  any_errors_fatal: true
+  tasks:
+    - name: Check the cron job
+      ansible.builtin.command: crontab -l -u root
+      register: __crontab
+      changed_when: false
+      failed_when: "'*/5 * * * * /usr/local/bin/existing_script.sh | sponge /tmp/molecule.prom' not in __crontab.stdout_lines"
+
+    - name: Run the customized script
+      ansible.builtin.shell: set -o pipefail; /usr/local/bin/existing_script.sh 2>&1 | sponge /tmp/molecule.prom; cat /tmp/molecule.prom
+      args:
+        executable: /bin/bash
+      register: __script
+      changed_when: false
+      failed_when: __script.stdout != 'metric{value="molecule"} 1'
+
+    - name: Check a customized script of the repository
+      ansible.builtin.shell: >-
+        f=/opt/prometheus_textfile_exporters/vsphere_vm_attributes.sh;
+        bash -n $f && [ "$(stat -c '%a %U' $f)" = "700 root" ] && sed -n 3p $f
+      register: __custom
+      changed_when: false
+      failed_when: __custom.rc != 0 or __custom.stdout != 'VSPHERE_SERVER="vcenter.example.org"'
+
+    - name: Stat git metadata
+      ansible.builtin.stat:
+        path: /opt/prometheus_textfile_exporters/.git
+      register: __git
+
+    - name: Check git metadata is not deployed
+      ansible.builtin.assert:
+        that: not __git.stat.exists
+
+    - name: Check the python library
+      ansible.builtin.command: "{{ '/usr/libexec/platform-python' if ansible_facts.distribution_major_version == '8' else 'python3' }} -c 'import prometheus_client'"
+      changed_when: false

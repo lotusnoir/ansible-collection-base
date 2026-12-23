@@ -11,6 +11,7 @@
         gather_subset:
           - '!all'
           - distribution
+          - virtualization_type
 
   tasks:
     - name: Include role
@@ -26,3 +27,6 @@
             proto: tcp
             rule: allow
             comment: ssh
+        ufw_docker: true
+        ufw_before_rules:
+          - -A ufw-before-input -p tcp --dport 4242 -j ACCEPT

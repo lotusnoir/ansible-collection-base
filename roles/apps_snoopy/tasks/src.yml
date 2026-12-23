@@ -1,5 +1,6 @@
 ---
-- name: "DEBIAN-11/12 | Install requirements"
+# Only recommended by gcc: not installed on hosts where apt ignores the recommended packages
+- name: "DEBIAN | Install requirements"
   ansible.builtin.package:
     name: libc6-dev
     state: present
@@ -7,9 +8,9 @@
   retries: 12
   delay: 10
   until: __pkg_result is success
-  when: ansible_facts.distribution == 'Debian' and ansible_facts.distribution_major_version >= '11'
+  when: ansible_facts.os_family == 'Debian'
 
-- name: "Download requirements"
+- name: "Install build requirements"
   ansible.builtin.package:
     name: "{{ _snoopy_compile_pkg_install }}"
     state: present
@@ -18,67 +19,111 @@
   delay: 10
   until: __pkg_result is success
 
-- name: "Unarchive source"
-  ansible.builtin.unarchive:
-    src: '{{ snoopy_url }}'
-    dest: '{{ snoopy_tmp_dir }}'
-    remote_src: true
+- name: "Build and install"
+  when: not ansible_check_mode
+  block:
+    # Private directory: files prepared in a predictable path of /tmp by a local user would be built as root
+    - name: "Create temporary directory"
+      ansible.builtin.tempfile:
+        state: directory
+        path: "{{ snoopy_tmp_dir }}"
+        prefix: snoopy_
+      register: __snoopy_tmp
+      changed_when: false
 
-- name: "UBUNTU-26 | Fix Snoopy _XOPEN_SOURCE redefinition"
-  ansible.builtin.replace:
-    path: "{{ snoopy_tmp_dir }}/snoopy-2.5.2/src/snoopy.h"
-    regexp: '^#define\s+_XOPEN_SOURCE\s+700'
-    replace: |
-      #ifndef _XOPEN_SOURCE
-      #define _XOPEN_SOURCE 700
-      #endif
-  when:
-    - ansible_distribution == "Ubuntu"
-    - ansible_distribution_major_version | int >= 26
+    - name: "Download source"
+      ansible.builtin.get_url:
+        url: "{{ snoopy_url }}"
+        checksum: "{{ snoopy_checksum | default(omit, true) }}"
+        dest: "{{ __snoopy_tmp.path }}/snoopy.tar.gz"
+        mode: '0600'
+      register: __snoopy_download
+      until: __snoopy_download is succeeded
+      retries: 3
+      delay: 5
+      changed_when: false
 
-- name: "UBUNTU-26 | Fix Snoopy const strchr warning"
-  ansible.builtin.replace:
-    path: /tmp/snoopy-2.5.2/src/datasource/domain.c
-    regexp: |
-      hashPtr = strchr\(linePtr, '#'\);
-    replace: |
-      hashPtr = (char *)strchr(linePtr, '#');
-  when:
-    - ansible_distribution == "Ubuntu"
-    - ansible_distribution_major_version | int >= 26
+    - name: "Unarchive source"
+      ansible.builtin.unarchive:
+        src: "{{ __snoopy_tmp.path }}/snoopy.tar.gz"
+        dest: "{{ __snoopy_tmp.path }}"
+        remote_src: true
+      changed_when: false
 
-- name: "Run configure..."
-  ansible.builtin.command: "./configure {{ snoopy_configure_options }}"
-  args:
-    chdir: '{{ snoopy_tmp_dir }}/{{ snoopy_build_dir }}'
-  changed_when: false
+    - name: "UBUNTU-26 | Fix Snoopy _XOPEN_SOURCE redefinition"
+      ansible.builtin.replace:
+        path: "{{ __snoopy_tmp.path }}/{{ snoopy_build_dir }}/src/snoopy.h"
+        regexp: '^#define\s+_XOPEN_SOURCE\s+700'
+        replace: |
+          #ifndef _XOPEN_SOURCE
+          #define _XOPEN_SOURCE 700
+          #endif
+      changed_when: false
+      when:
+        - ansible_facts.distribution == "Ubuntu"
+        - ansible_facts.distribution_major_version | int >= 26
 
-- name: "Run make..."
-  community.general.make:
-    chdir: '{{ snoopy_tmp_dir }}/{{ snoopy_build_dir }}'
+    - name: "UBUNTU-26 | Fix Snoopy const strchr warning"
+      ansible.builtin.replace:
+        path: "{{ __snoopy_tmp.path }}/{{ snoopy_build_dir }}/src/datasource/domain.c"
+        regexp: |
+          hashPtr = strchr\(linePtr, '#'\);
+        replace: |
+          hashPtr = (char *)strchr(linePtr, '#');
+      changed_when: false
+      when:
+        - ansible_facts.distribution == "Ubuntu"
+        - ansible_facts.distribution_major_version | int >= 26
 
-- name: "Run make install..."
-  community.general.make:
-    chdir: '{{ snoopy_tmp_dir }}/{{ snoopy_build_dir }}'
-    target: install
+    - name: "Run configure..."
+      ansible.builtin.command: "./configure {{ snoopy_configure_options }}"
+      args:
+        chdir: '{{ __snoopy_tmp.path }}/{{ snoopy_build_dir }}'
+      changed_when: false
 
-- name: "Create log file"
-  ansible.builtin.file:
-    path: /var/log/snoopy.log
-    state: touch
-    mode: '0644'
+    - name: "Run make..."
+      ansible.builtin.command: make
+      args:
+        chdir: '{{ __snoopy_tmp.path }}/{{ snoopy_build_dir }}'
+      changed_when: false
 
+    # Upgrade: the library must not be preloaded by every command while it is replaced, enable.yml adds it back
+    - name: "Disable the installed snoopy"
+      ansible.builtin.command: '{{ _snoopy_exec_path }}/snoopyctl disable'
+      changed_when: false
+      when: snoopy_binary.stat.exists
+
+    - name: "Run make install..."
+      ansible.builtin.command: make install
+      args:
+        chdir: '{{ __snoopy_tmp.path }}/{{ snoopy_build_dir }}'
+      changed_when: true
+
+    - name: "Create log file"
+      ansible.builtin.file:
+        path: /var/log/snoopy.log
+        state: touch
+        access_time: preserve
+        modification_time: preserve
+        mode: '0644'
+
+  always:
+    - name: "Clean source files"
+      ansible.builtin.file:
+        path: "{{ __snoopy_tmp.path }}"
+        state: absent
+      changed_when: false
+      when: __snoopy_tmp.path is defined
+
+# Only those installed by this run: gcc or wget may be needed by something else on the host
 - name: "Uninstall unnecessary requirements"
   ansible.builtin.package:
-    name: "{{ _snoopy_compile_pkg_uninstall }}"
+    name: "{{ _snoopy_compile_pkg_uninstall | difference(ansible_facts.packages) }}"
     state: absent
   register: __pkg_result
   retries: 12
   delay: 10
   until: __pkg_result is success
-  when: snoopy_uninstall_pkg|bool
-
-- name: "Clean source files"
-  ansible.builtin.file:
-    path: "{{ snoopy_tmp_dir }}/{{ snoopy_build_dir }}"
-    state: absent
+  when:
+    - snoopy_uninstall_pkg | bool
+    - _snoopy_compile_pkg_uninstall | difference(ansible_facts.packages) | length > 0

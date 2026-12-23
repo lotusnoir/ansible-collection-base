@@ -5,7 +5,7 @@
     description: "Fluent Bit"
     baseurl: "https://packages.fluentbit.io/centos/$releasever/"
     enabled: true
-    gpgcheck: false
+    gpgcheck: true
     gpgkey: "https://packages.fluentbit.io/fluentbit.key"
 
 - name: "REDHAT | Install fluentbit package"

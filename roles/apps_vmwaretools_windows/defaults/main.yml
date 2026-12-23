@@ -1,8 +1,6 @@
 ---
 ### Install
-# wmwaretools_version: '0.24.0'
-# wmwaretools_package_name: 'wmwaretools-{{ wmwaretools_version }}-{{ _wmwaretools_arch }}.msi'
-# wmwaretools_download_url: 'https://github.com/prometheus-community/wmwaretools/releases/download/v{{ wmwaretools_version }}'
+vmwaretools_download_url: "https://packages.vmware.com/tools/releases/11.1.1/windows/x64/VMware-tools-11.1.1-16303738-x86_64.exe"
 
 ### config
 vmwaretools_primary_int_subnet: "172."

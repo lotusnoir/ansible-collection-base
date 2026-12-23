@@ -9,9 +9,19 @@
   ansible.builtin.include_tasks: install_src.yml
   when: rsyslog_exporter_install_method == "src"
 
+- name: "Special auth for redhat distro"
+  ansible.builtin.include_tasks: setup-redhat.yml
+  when: ansible_facts.os_family == "RedHat"
+
+- name: "AppArmor for debian distro"
+  ansible.builtin.include_tasks: apparmor.yml
+  when: ansible_facts.os_family == "Debian"
+
 - name: "Create stats configuration for rsyslog"
   ansible.builtin.template:
     src: stats.conf.j2
     dest: /etc/rsyslog.d/stats.conf
+    owner: root
+    group: root
     mode: '0644'
   notify: "Restart rsyslog"

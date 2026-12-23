@@ -1,8 +1,7 @@
 ---
 - name: "Check for binary"
   ansible.builtin.stat:
-    path: "{% if fluentbit_install_method == 'src' %}{{ fluentbit_install_dir }}{{ fluentbit_bin_name }}{% else %}/opt/fluent-bit/bin/fluent-bit{% endif %}"
-  changed_when: false
+    path: /opt/fluent-bit/bin/fluent-bit
   register: __installed_bin
 
 - name: "Repo install tasks"
@@ -19,7 +18,7 @@
     limit_type: "-"
     limit_item: nofile
     value: "{{ fluentbit_nofile_limit }}"
-  when: fluentbit_update_pam_limits
+  when: fluentbit_update_pam_limits | bool
 
 - name: "Modify hard nofile limits for wildcard domain"
   community.general.pam_limits:
@@ -27,18 +26,37 @@
     limit_type: "-"
     limit_item: nofile
     value: "{{ fluentbit_nofile_limit }}"
-  when: fluentbit_update_pam_limits
+  when: fluentbit_update_pam_limits | bool
 
+- name: "Ensure directories exist"
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+    owner: root
+    group: root
+  loop:
+    - "{{ fluentbit_config_dir }}/conf.d"
+    - "{{ fluentbit_buffer_path }}"
+
+- name: "Ensure log directory exists"
+  ansible.builtin.file:
+    path: "{{ fluentbit_log_dir }}"
+    state: directory
+    owner: root
+    group: adm
+    mode: "2755"
+
+# Outputs can hold credentials: not world-readable, not shown by --diff
 - name: "Create config file"
   ansible.builtin.template:
     src: fluent-bit.conf.j2
     dest: "{{ fluentbit_config_dir }}/fluent-bit.conf"
     owner: root
     group: root
-    mode: "0644"
-  notify:
-    - Stop fluent-bit
-    - Start fluent-bit
+    mode: "0640"
+  diff: false
+  notify: Restart fluent-bit
 
 - name: "Create conf.d config"
   ansible.builtin.template:
@@ -46,14 +64,13 @@
     dest: "{{ fluentbit_config_dir }}/conf.d/{{ item.name }}.conf"
     owner: root
     group: root
-    mode: "0644"
+    mode: "0640"
   with_items: "{{ fluentbit_extra_confd }}"
   when:
     - fluentbit_extra_confd is defined
     - fluentbit_extra_confd | length > 0
-  notify:
-    - Stop fluent-bit
-    - Start fluent-bit
+  diff: false
+  notify: Restart fluent-bit
 
 - name: "Create parser file"
   ansible.builtin.template:
@@ -62,12 +79,10 @@
     owner: root
     group: root
     mode: "0644"
-  notify:
-    - Stop fluent-bit
-    - Start fluent-bit
+  notify: Restart fluent-bit
 
 - name: "Start fluent-bit"
-  ansible.builtin.service:
+  ansible.builtin.systemd_service:
     name: "{{ _fluentbit_service_name }}"
     enabled: true
     daemon_reload: true
@@ -76,4 +91,6 @@
   retries: 3
   delay: 3
   until: __result is not failed
-  when: fluentbit_start_service
+  when:
+    - fluentbit_start_service | bool
+    - not (ansible_check_mode and not __installed_bin.stat.exists)

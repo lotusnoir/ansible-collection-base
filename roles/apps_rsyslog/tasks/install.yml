@@ -26,6 +26,17 @@
     state: started
     enabled: true
   become: true
+  # In check mode, the service does not exist before the first install
+  when: not (ansible_check_mode and __pkg_result is changed)
+
+# Before any validation: one of these files may be what breaks the configuration
+- name: "Remove configurations"
+  ansible.builtin.file:
+    path: "/etc/rsyslog.d/{{ item }}"
+    state: absent
+  become: true
+  loop: "{{ rsyslog_d_remove | default([]) }}"
+  notify: Restart rsyslog
 
 - name: "Render candidate rsyslog configuration (rendered locally, not yet deployed)"
   ansible.builtin.set_fact:
@@ -52,8 +63,9 @@
       # rsyslogd -N1 exits 1 on ANY diagnostic output, including harmless
       # warnings (e.g. "imfile: no files configured to be monitored" when no
       # input() is defined yet). Only fail on actual parse/config errors,
-      # identifiable by the "rsyslogd: error" prefix rsyslog itself uses.
-      failed_when: __rsyslog_conf_check.stderr is search('(?i)rsyslogd:\s*error')
+      # identifiable by the "rsyslogd: error" prefix rsyslog itself uses,
+      # or on a missing module.
+      failed_when: __rsyslog_conf_check.stderr is search('(?i)rsyslogd:\s*(error|could not load module)')
   rescue:
     - name: "Rollback to previous configuration (validation failed)"
       ansible.builtin.copy:
@@ -68,20 +80,8 @@
     - name: "Fail loudly after rollback"
       ansible.builtin.fail:
         msg: >-
-          Rendered rsyslog.conf failed validation (see rsyslogd -N1 output above)
+          Rendered rsyslog.conf failed validation ({{ ansible_failed_result.stderr | default(ansible_failed_result.msg) | default('') }})
           and was rolled back to the previous working configuration.
-
-- name: "Remove configurations"
-  ansible.builtin.file:
-    path: "/etc/rsyslog.d/{{ item }}"
-    state: absent
-  become: true
-  loop: "{{ rsyslog_d_remove }}"
-  when: rsyslog_d_remove | default([]) | length > 0
-  notify: Restart rsyslog
-  # Moved removal BEFORE deploying/validating custom fragments: if a
-  # fragment named in rsyslog_d_remove is the one causing a broken
-  # config, we want it gone before we validate, not after.
 
 - name: "Deploy and validate custom configuration fragments (auto-rollback on failure)"
   become: true
@@ -109,8 +109,9 @@
       # rsyslogd -N1 exits 1 on ANY diagnostic output, including harmless
       # warnings (e.g. "imfile: no files configured to be monitored" when no
       # input() is defined yet). Only fail on actual parse/config errors,
-      # identifiable by the "rsyslogd: error" prefix rsyslog itself uses.
-      failed_when: __rsyslog_conf_check.stderr is search('(?i)rsyslogd:\\s*error')
+      # identifiable by the "rsyslogd: error" prefix rsyslog itself uses,
+      # or on a missing module.
+      failed_when: __rsyslog_conf_check.stderr is search('(?i)rsyslogd:\s*(error|could not load module)')
   rescue:
     - name: "Rollback custom fragments to previous state (validation failed)"
       ansible.builtin.copy:
@@ -135,6 +136,6 @@
     - name: "Fail loudly after rollback"
       ansible.builtin.fail:
         msg: >-
-          One or more rsyslog_d_custom fragments failed validation (see
-          rsyslogd -N1 output above) and were rolled back / removed to
+          One or more rsyslog_d_custom fragments failed validation
+          ({{ ansible_failed_result.stderr | default(ansible_failed_result.msg) | default('') }}) and were rolled back / removed to
           restore the last known-good configuration.

@@ -1,0 +1,43 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  any_errors_fatal: true
+  tasks:
+    - name: Collect services as facts
+      ansible.builtin.service_facts:
+
+    - name: Get effective configuration
+      ansible.builtin.command: elastic-agent inspect
+      register: __elastic_inspect
+      changed_when: false
+
+    # Fails while the agent is not healthy
+    - name: Wait for a healthy agent
+      ansible.builtin.command: elastic-agent status --output json
+      register: __elastic_status
+      changed_when: false
+      retries: 15
+      delay: 3
+      until: __elastic_status.stdout | default('') is search('"state":\s*2')
+
+    - name: Get service properties
+      ansible.builtin.systemd_service:
+        name: elastic-agent
+      register: __elastic_unit
+
+    - name: Stat configuration files
+      ansible.builtin.stat:
+        path: "/opt/Elastic/Agent/{{ item }}"
+      loop: [elastic-agent.yml, inputs.d/molecule.yml]
+      register: __elastic_conf
+
+    - name: Check service, loaded inputs and rights
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.services['elastic-agent.service'].state == 'running'
+          - ansible_facts.services['elastic-agent.service'].status == 'enabled'
+          - "'molecule-input' in __elastic_inspect.stdout"
+          - "'elastic-agent.service.d/limits.conf' in __elastic_unit.status.DropInPaths"
+          - __elastic_unit.status.NeedDaemonReload == 'no'
+          - __elastic_conf.results | map(attribute='stat.mode') | unique == ['0600']

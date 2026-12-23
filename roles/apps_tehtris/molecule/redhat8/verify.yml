@@ -1,0 +1,36 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  any_errors_fatal: true
+  tasks:
+    - name: Collect services as facts
+      ansible.builtin.service_facts:
+
+    - name: Read files
+      ansible.builtin.slurp:
+        src: "/opt/eGambit/das/{{ item }}"
+      loop: [installer_args, config.ini]
+      register: __tehtris_files
+
+    - name: Stat configuration
+      ansible.builtin.stat:
+        path: /opt/eGambit/das/config.ini
+      register: __tehtris_conf
+
+    - name: Find installer leftovers
+      ansible.builtin.find:
+        paths: /tmp
+        patterns: "tehtris_*"
+        file_type: any
+      register: __tehtris_left
+
+    - name: Check installer options, configuration and service
+      ansible.builtin.assert:
+        that:
+          - (__tehtris_files.results[0].content | b64decode | trim) == 'AGREE_EULA=1 SERVER=127.0.0.1 TAG=molecule'
+          - "'SERVER=127.0.0.1' in (__tehtris_files.results[1].content | b64decode)"
+          - __tehtris_conf.stat.mode == '0640'
+          - __tehtris_left.matched == 0
+          - ansible_facts.services['dasc.service'].state == 'running'
+          - ansible_facts.services['dasc.service'].status == 'enabled'

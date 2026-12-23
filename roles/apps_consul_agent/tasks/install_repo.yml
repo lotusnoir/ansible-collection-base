@@ -1,6 +1,17 @@
 ---
+- name: "Installation pending (check mode)"
+  ansible.builtin.debug:
+    msg: "consul would be installed from the HashiCorp repository"
+  changed_when: true
+  when:
+    - ansible_check_mode
+    - not __installed_bin.stat.exists or consul_agent_install_force | bool
+
+# Skipped in check mode: the package is unknown until the repository is really added
 - name: "Repo install tasks"
-  when: (not __installed_bin.stat.exists) or consul_agent_install_force
+  when:
+    - not ansible_check_mode
+    - not __installed_bin.stat.exists or consul_agent_install_force | bool
   block:
     - name: "Debian tasks"
       when: ansible_facts.os_family == 'Debian'
@@ -8,28 +19,36 @@
         - name: "Ensure required tools are installed"
           ansible.builtin.apt:
             name:
+              - ca-certificates
               - gnupg
-              - software-properties-common
-              - apt-transport-https
             update_cache: true
 
         - name: "Download GPG key"
           ansible.builtin.get_url:
             url: https://apt.releases.hashicorp.com/gpg
-            dest: /tmp/hashicorp.gpg
+            dest: /usr/share/keyrings/hashicorp-archive-keyring.asc
+            owner: root
+            group: root
             mode: "0644"
+          register: __consul_agent_key
 
         - name: "Convert GPG key to keyring format"
-          ansible.builtin.command: >
-            gpg --dearmor -o /usr/share/keyrings/hashicorp-archive-keyring.gpg /tmp/hashicorp.gpg
-          args:
-            creates: /usr/share/keyrings/hashicorp-archive-keyring.gpg
+          ansible.builtin.command:
+            argv:
+              - gpg
+              - --batch
+              - --yes
+              - --dearmor
+              - --output
+              - /usr/share/keyrings/hashicorp-archive-keyring.gpg
+              - /usr/share/keyrings/hashicorp-archive-keyring.asc
+            creates: "{{ omit if __consul_agent_key is changed else '/usr/share/keyrings/hashicorp-archive-keyring.gpg' }}"
 
         - name: "Add HashiCorp repository"
           ansible.builtin.apt_repository:
             repo: >-
               deb [arch={{ consul_agent_arch }} signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg]
-              https://apt.releases.hashicorp.com {{ ansible_distribution_release }} main
+              https://apt.releases.hashicorp.com {{ ansible_facts.distribution_release }} main
             filename: hashicorp
             state: present
 
@@ -38,15 +57,11 @@
             name: consul
             update_cache: true
             state: present
+          notify: Restart consul-agent
 
     - name: "Redhat tasks"
       when: ansible_facts.os_family == 'RedHat'
       block:
-        - name: Ensure yum-utils is installed
-          ansible.builtin.dnf:
-            name: yum-utils
-            state: present
-
         - name: Add HashiCorp YUM repository
           ansible.builtin.yum_repository:
             name: hashicorp
@@ -60,14 +75,4 @@
           ansible.builtin.dnf:
             name: consul
             state: present
-
-    - name: "Create config dir"
-      ansible.builtin.file:
-        path: "{{ item | safe | trim }}"
-        state: directory
-        owner: "{{ consul_agent_user }}"
-        group: "{{ consul_agent_group }}"
-        mode: "0755"
-      loop:
-        - "{{ consul_agent_data_dir }}"
-        - "{{ consul_agent_config_dir }}"
+          notify: Restart consul-agent

@@ -1,19 +1,20 @@
 ---
 - name: Restart fluent-bit
-  ansible.builtin.service:
+  ansible.builtin.systemd_service:
     name: "{{ _fluentbit_service_name }}"
     state: restarted
-  when: fluentbit_start_service
+    daemon_reload: true
+  register: __result
+  retries: 3
+  delay: 3
+  until: __result is not failed
+  when:
+    - fluentbit_start_service | bool
+    - not ansible_check_mode
 
-- name: Stop fluent-bit
-  ansible.builtin.service:
-    name: "{{ _fluentbit_service_name }}"
-    state: stopped
-
+# Notified by the build install method
 - name: Start fluent-bit
   ansible.builtin.service:
     name: "{{ _fluentbit_service_name }}"
     state: started
-  retries: 3
-  delay: 3
-  when: fluentbit_start_service
+  when: fluentbit_start_service | bool

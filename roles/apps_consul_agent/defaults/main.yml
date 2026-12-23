@@ -13,12 +13,14 @@ consul_agent_config_dir: "{{ consul_agent_data_dir }}/conf.d"
 ### SRC install
 consul_agent_group: consul
 consul_agent_user: consul
-consul_agent_install_origin: internet  # or internet
+consul_agent_install_origin: internet  # or local
 consul_agent_dl_executor: host  # or localhost
 consul_agent_version: "latest"  # or 2.0.2
 consul_agent_distrib: "linux"
 consul_agent_pkg_name: "consul_{{ consul_agent_version }}_{{ consul_agent_distrib }}_{{ consul_agent_arch }}.zip"
 consul_agent_dl_url: "https://releases.hashicorp.com/consul/{{ consul_agent_version }}/{{ consul_agent_pkg_name }}"
+# published next to the archive, to empty when a mirror does not provide it
+consul_agent_checksum: "sha256:{{ consul_agent_dl_url | dirname }}/consul_{{ consul_agent_version }}_SHA256SUMS"
 consul_agent_temp_dir: "/tmp"
 
 # if consul_agent_install_origin: local
@@ -34,8 +36,8 @@ consul_agent_config: |
   node_name = "consul-client"
   server    = false
   bind_addr = "0.0.0.0"
-  client_addr = "{{ ansible_default_ipv4.address }}"
-  advertise_addr  = "{{ ansible_default_ipv4.address }}"
+  client_addr = "{{ ansible_facts.default_ipv4.address }}"
+  advertise_addr  = "{{ ansible_facts.default_ipv4.address }}"
   datacenter = "dc1"
   data_dir = "{{ consul_agent_data_dir }}"
   #retry_join = [ "10.1.1.1"]

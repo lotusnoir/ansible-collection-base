@@ -1,5 +1,11 @@
 ---
-- name: Install method is properly set
+- name: "Check install method"
   ansible.builtin.assert:
-    that:
-      - snoopy_install_mode == "repo" or snoopy_install_mode == "src"
+    that: snoopy_install_mode in ["repo", "src"]
+    fail_msg: "snoopy_install_mode must be repo or src"
+
+- name: "Check a package exists for this distribution"
+  ansible.builtin.assert:
+    that: not (ansible_facts.os_family == 'RedHat' and ansible_facts.distribution_major_version | int >= 10)
+    fail_msg: "No snoopy package for {{ ansible_facts.distribution }} {{ ansible_facts.distribution_major_version }}, use snoopy_install_mode: src"
+  when: snoopy_install_mode == "repo"

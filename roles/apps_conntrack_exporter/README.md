@@ -13,13 +13,23 @@
 
 ## Description
 
-Deploys conntrack_exporter (Prometheus exporter for Linux conntrack table / netfilter events) by downloading a single static binary release from GitHub (hiveco/conntrack_exporter), installing the OS-specific libnetfilter-conntrack library dependency, and running it as a systemd service.
+Deploys conntrack_exporter (Prometheus exporter for Linux conntrack table / netfilter events) by downloading its binary release from GitHub (hiveco/conntrack_exporter), installing the libnetfilter-conntrack library it needs, and running it as a systemd service.
 
-Supports Ubuntu (focal, jammy, noble, resolute), Debian (buster, bullseye, bookworm, trixie), Rocky/OracleLinux/RedHat (8, 9, 10). Installs the OS-specific libnetfilter-conntrack runtime library (`libnetfilter-conntrack-dev` on Debian-family, `libnetfilter_conntrack` on RedHat-family, via `vars/<os_family>.yml`) unconditionally on every run, then downloads a single static `conntrack_exporter-amd64-linux` binary for `conntrack_exporter_version` from GitHub releases and installs it to `conntrack_exporter_install_dir` — skipped if the binary is already present, unless `conntrack_exporter_force_install` is true (no version comparison: presence alone gates re-download). Deploys a systemd unit and starts/enables the service unconditionally on every run.
+Installs the libnetfilter-conntrack library, then the binary of `conntrack_exporter_version` in `conntrack_exporter_install_dir` if it is missing or of another version, and runs it with systemd.
 
 ## Requirements
 
 none
+
+## Supported platforms
+
+| OS | Versions |
+|----|----------|
+| Ubuntu | jammy, noble, resolute |
+| Debian | bullseye, bookworm, trixie |
+| Rocky | 8, 9, 10 |
+| OracleLinux | 8, 9, 10 |
+| RedHat | 8, 9, 10 |
 
 ## Role variables
 
@@ -29,10 +39,11 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 | Variable | Default | Description |
 |----------|---------|--------------|
-| `conntrack_exporter_version` | `0.3.1` | Release version downloaded from GitHub (hiveco/conntrack_exporter) — used to build the download URL. |
-| `conntrack_exporter_url` | `https://github.com/hiveco/conntrack_exporter/releases/download/v{{ conntrack_exporter_version }}/conntrack_exporter-amd64-linux` | Full download URL for the static binary — amd64 only, no arch detection. |
+| `conntrack_exporter_version` | `0.3.1`, `0.3` on EL8 | Release version downloaded from GitHub (hiveco/conntrack_exporter), compared with the installed one. |
+| `conntrack_exporter_url` | `https://github.com/hiveco/conntrack_exporter/releases/download/v{{ conntrack_exporter_version }}/conntrack_exporter-amd64-linux` | Full download URL of the binary. Upstream only publishes amd64. |
+| `conntrack_exporter_checksum` | known checksum of the version | `sha256:<hex>` of the binary. Known for 0.3 and 0.3.1, to set for another version or another binary; an empty value disables the check. |
 | `conntrack_exporter_install_dir` | `/usr/local/bin` | Directory where the conntrack_exporter binary is installed/expected, and referenced in the systemd ExecStart line. |
-| `conntrack_exporter_force_install` | `false` | If true, forces the download/copy block to run even if the binary is already present at conntrack_exporter_install_dir — there is no version comparison, only a presence check, so this is the only way to force an upgrade. |
+| `conntrack_exporter_force_install` | `false` | Download the binary even if the right version is already installed. |
 
 ### Systemd / exporter options
 
@@ -40,29 +51,23 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 |----------|---------|--------------|
 | `conntrack_exporter_listen_port` | `9318` | --listen-port argument. |
 | `conntrack_exporter_bind_address` | `0.0.0.0` | --bind-address argument. |
-| `conntrack_exporter_listen_path` | `/metrics` | --listen-path argument, metrics HTTP endpoint path. |
-| `conntrack_exporter_ignore_hosts` | `""` | --ignore-hosts argument, passed as-is (empty by default) — hosts/CIDRs to exclude from conntrack event tracking. |
+| `conntrack_exporter_listen_path` | `/metrics` | Path of the metrics. Needs the version 0.3.1 if it is not `/metrics`. |
+| `conntrack_exporter_ignore_hosts` | `""` | --ignore-hosts argument, only passed if not empty: comma-separated list of remote hosts to ignore, written as in the `host` label (`10.0.1.5:3306`). Networks are not supported. |
 | `conntrack_exporter_log_event` | `false` | If true, adds --log-events --log-events-format {{ conntrack_exporter_log_format }} to the command line, enabling per-connection event logging. |
 | `conntrack_exporter_log_format` | `netfilter` | Format used for --log-events-format when conntrack_exporter_log_event is true. |
 | `conntrack_exporter_debug` | `false` | If true, adds --debug to the command line. |
 
-__conntrack_exporter_requirements (vars/debian.yml, vars/redhat.yml, internal): OS-family-specific package name for the netfilter-conntrack runtime library, loaded via the first-found OS vars mechanism (`<distribution>-<version>.yml`, `<distribution>-<major_version>.yml`, `<os_family>-<major_version>.yml`, `<distribution>.yml`, `<os_family>.yml`). Not meant to be overridden directly.
+Internal variables: `__conntrack_exporter_requirements` (vars/debian.yml, vars/redhat.yml), the package of the netfilter-conntrack library, and `__conntrack_exporter_checksums` (vars/main.yml), the known checksums.
 
 ### Notes
 
-> Install is gated on binary presence only (stat check), not on conntrack_exporter_version matching an installed version — unlike e.g. consul_agent or aide in this collection, upgrading conntrack_exporter_version alone will not trigger a re-download; conntrack_exporter_force_install must be set to true explicitly.
+> The binary 0.3.1 needs GLIBCXX_3.4.26, which EL8 does not have: 0.3 is installed there.
 >
-> The download URL (conntrack_exporter_url) is hardcoded to the amd64-linux build with no architecture detection — this role will silently fetch the wrong/non-existent binary on non-amd64 hosts (e.g. arm64) unless conntrack_exporter_url is overridden manually.
+> Upstream publishes no checksum: those of the role were computed from the GitHub release files.
 >
-> The dependency package install (`__conntrack_exporter_requirements`) runs unconditionally on every single play run, with retries (12 attempts, 10s delay) to absorb transient repository/network issues — it is not gated behind the binary-presence check like the download/copy step is.
+> The service runs as root: reading the conntrack table needs `CAP_NET_ADMIN`.
 >
-> The systemd unit template and service start/enable (state: started, enabled: true, daemon_reload: true) also run unconditionally on every play run, regardless of whether the binary was just (re)installed or already present — the role is therefore not strictly a no-op on repeated runs at the task-result level, though the systemd/service modules themselves keep it idempotent (no real changes reported when nothing changed).
->
-> No GPG/signature/checksum verification is performed on the downloaded GitHub release binary.
->
-> conntrack_exporter_ignore_hosts defaults to an empty string but is still always passed as a bare `--ignore-hosts` argument with nothing after it in the systemd ExecStart line — verify this doesn't make the exporter's argument parser choke on an empty value before relying on the default in production.
->
-> meta/main.yml has a typo in galaxy_tags ('prometheurs' instead of 'prometheus') — cosmetic only, does not affect role behavior.
+> One time series is created per remote `host:port`: avoid this exporter on servers reached by many clients.
 >
 
 ## Generated files layout
@@ -83,7 +88,7 @@ __conntrack_exporter_requirements (vars/debian.yml, vars/redhat.yml, internal): 
 
 | Handler | Description |
 |---------|--------------|
-| `Restart conntrack_exporter` | Restarts the conntrack_exporter service — notified when the systemd unit file is templated/changed. |
+| `Restart conntrack_exporter` | Restarts the service when its binary or its systemd unit changes. |
 
 ## Examples
 
@@ -97,11 +102,10 @@ Default behavior: install conntrack_exporter 0.3.1 on 0.0.0.0:9318/metrics, no e
   gather_facts: true
   roles:
     - role: ansible-apps_conntrack_exporter # or lotusnoir.base.apps_conntrack_exporter
-vars: {}
-
+  vars: {}
 ```
 
-Pin a specific version and force re-download/reinstall even if a binary is already present (e.g. to roll back or force-refresh after a corrupted install).
+Download the binary again even if the version is already installed (e.g. corrupted file).
 
 ```yaml
 ---
@@ -111,10 +115,9 @@ Pin a specific version and force re-download/reinstall even if a binary is alrea
   gather_facts: true
   roles:
     - role: ansible-apps_conntrack_exporter # or lotusnoir.base.apps_conntrack_exporter
-vars:
+  vars:
     conntrack_exporter_version: "0.3.1"
     conntrack_exporter_force_install: true
-
 ```
 
 Enable connection event logging and debug mode, bound to localhost only.
@@ -127,15 +130,14 @@ Enable connection event logging and debug mode, bound to localhost only.
   gather_facts: true
   roles:
     - role: ansible-apps_conntrack_exporter # or lotusnoir.base.apps_conntrack_exporter
-vars:
+  vars:
     conntrack_exporter_bind_address: "127.0.0.1"
     conntrack_exporter_log_event: true
     conntrack_exporter_log_format: "netfilter"
     conntrack_exporter_debug: true
-
 ```
 
-Exclude a set of hosts/CIDRs from conntrack event tracking.
+Ignore the connections to some remote hosts.
 
 ```yaml
 ---
@@ -145,8 +147,8 @@ Exclude a set of hosts/CIDRs from conntrack event tracking.
   gather_facts: true
   roles:
     - role: ansible-apps_conntrack_exporter # or lotusnoir.base.apps_conntrack_exporter
-vars:
-    conntrack_exporter_ignore_hosts: "127.0.0.1,10.0.0.0/8"
+  vars:
+    conntrack_exporter_ignore_hosts: "127.0.0.1:8500,10.0.1.5:3306"
 ```
 
 ## License

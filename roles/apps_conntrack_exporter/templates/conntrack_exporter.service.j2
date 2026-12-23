@@ -10,11 +10,19 @@ Type=simple
 Restart=always
 ExecStart={{ conntrack_exporter_install_dir }}/conntrack_exporter \
     --listen-port {{ conntrack_exporter_listen_port }} \
-    --bind-address {{ conntrack_exporter_bind_address }} \
-    --ignore-hosts {{ conntrack_exporter_ignore_hosts }} \
-{% if conntrack_exporter_log_event is sameas true %}    --log-events --log-events-format {{ conntrack_exporter_log_format }} \{% endif %}
-{% if conntrack_exporter_debug is sameas true %}        --debug \{% endif %}
-    --listen-path {{ conntrack_exporter_listen_path }}
+{% if conntrack_exporter_ignore_hosts | length > 0 %}
+    --ignore-hosts "{{ conntrack_exporter_ignore_hosts }}" \
+{% endif %}
+{% if conntrack_exporter_log_event | bool %}
+    --log-events --log-events-format {{ conntrack_exporter_log_format }} \
+{% endif %}
+{% if conntrack_exporter_debug | bool %}
+    --debug \
+{% endif %}
+{% if conntrack_exporter_listen_path != '/metrics' %}{# default of the exporter, 0.3 does not have the option #}
+    --listen-path {{ conntrack_exporter_listen_path }} \
+{% endif %}
+    --bind-address {{ conntrack_exporter_bind_address }}
 
 ExecReload=/bin/kill -HUP $MAINPID
 SyslogIdentifier=conntrack-exporter

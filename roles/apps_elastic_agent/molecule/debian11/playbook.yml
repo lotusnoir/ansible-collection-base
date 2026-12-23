@@ -16,3 +16,18 @@
     - name: Include role
       ansible.builtin.include_role:
         name: ansible-apps_elastic_agent
+      vars:
+        elastic_agent_disable_swap: true
+        elastic_agent_config: |
+          outputs:
+            default:
+              type: elasticsearch
+              hosts: ["127.0.0.1:9200"]
+        elastic_agent_config_d:
+          - name: molecule
+            content: |
+              inputs:
+                - type: filestream
+                  id: molecule-input
+                  paths:
+                    - /var/log/molecule.log

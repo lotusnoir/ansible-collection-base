@@ -16,3 +16,5 @@
     - name: Include role
       ansible.builtin.include_role:
         name: ansible-apps_cloudinit
+      vars:
+        cloudinit_manage_cfg: true

@@ -1,0 +1,63 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  any_errors_fatal: true
+  tasks:
+    - name: "Verify tasks"
+      when: not (ansible_facts.os_family in ['RedHat', 'Rocky', 'OracleLinux'] and ansible_facts.distribution_major_version == '8')
+      block:
+        - name: Collect packages as facts
+          ansible.builtin.package_facts:
+
+        - name: Check package installed
+          ansible.builtin.assert:
+            that:
+              - "'dnf-automatic' in ansible_facts.packages"
+
+    # Read only: the updates are never run
+    - name: Load configuration with the dnf-automatic parser
+      ansible.builtin.command:
+        argv:
+          - /usr/libexec/platform-python
+          - -c
+          - |
+            from dnf.automatic.main import AutomaticConfig
+            c = AutomaticConfig('/etc/dnf/automatic.conf').commands
+            print(c.apply_updates, c.download_updates, c.upgrade_type, getattr(c, 'reboot', 'never'))
+      register: __dnf_automatic_conf
+      changed_when: false
+      failed_when: __dnf_automatic_conf.stdout != 'True True security never'
+
+    - name: Check timer is enabled and started
+      ansible.builtin.systemd_service:
+        name: dnf-automatic.timer
+        enabled: true
+        state: started
+      check_mode: true
+      register: __dnf_automatic_timer
+      failed_when: __dnf_automatic_timer is changed
+
+    - name: Check effective schedule
+      ansible.builtin.assert:
+        that:
+          - "'03:30:00' in __dnf_automatic_timer.status.TimersCalendar"
+          - "'06:00:00' not in __dnf_automatic_timer.status.TimersCalendar"
+
+    - name: Collect services as facts
+      ansible.builtin.service_facts:
+
+    - name: Check legacy reboot units are only deployed on EL8
+      ansible.builtin.assert:
+        that:
+          - ('dnf-automatic-reboot.service' in ansible_facts.services) == (ansible_facts.distribution_major_version == '8')
+
+    - name: Check legacy reboot timer is disabled and stopped (dnf_automatic_reboot is never)
+      ansible.builtin.systemd_service:
+        name: dnf-automatic-reboot.timer
+        enabled: false
+        state: stopped
+      check_mode: true
+      register: __dnf_automatic_reboot
+      failed_when: __dnf_automatic_reboot is changed
+      when: ansible_facts.distribution_major_version == '8'

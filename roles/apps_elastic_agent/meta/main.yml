@@ -2,7 +2,7 @@
 galaxy_info:
   author: lotusnoir
   role_name: apps_elastic_agent
-  description: "Installs and configures Elastic Agent as a standalone or Fleet-managed agent: downloads a release tarball from Elastic's official artifacts (or a local mirror), installs it via the official `elastic-agent install` CLI, deploys elastic-agent.yml and inputs.d/*.json from role variables, and optionally disables swap via a systemd override."
+  description: "Installs and configures Elastic Agent as a standalone or Fleet-managed agent: downloads a release tarball from Elastic's official artifacts (or a local mirror), installs it via the official `elastic-agent install` CLI, deploys elastic-agent.yml and inputs.d/*.yml from role variables, and optionally disables swap via a systemd override."
   license: "Apache License, Version 2.0"
   min_ansible_version: "2.8"
 

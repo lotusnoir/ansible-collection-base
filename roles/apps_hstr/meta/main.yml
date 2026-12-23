@@ -2,7 +2,7 @@
 galaxy_info:
   author: lotusnoir
   role_name: apps_hstr
-  description: "Installs hstr (a better interactive shell history search) and optionally injects its generated bash configuration block into /etc/skel/.bashrc, root's .bashrc, all existing users' .bashrc under /home, and/or a specific list of users' .bashrc files."
+  description: "Installs hstr (an interactive search in the shell history) and optionally adds its bash configuration to the .bashrc of root, of existing users and of future users."
   license: "Apache License, Version 2.0"
   min_ansible_version: "2.8"
 

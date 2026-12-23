@@ -12,6 +12,8 @@ yq_arch: "amd64"
 yq_distrib: "linux"
 yq_pkg_name: "yq_{{ yq_distrib }}_{{ yq_arch }}"
 yq_dl_url: "https://github.com/mikefarah/yq/releases/download/v{{ yq_version }}/{{ yq_pkg_name }}"
+# Checksums published with the release (BSD format), empty to disable the verification
+yq_checksum_url: "{{ yq_dl_url | dirname }}/checksums-bsd"
 yq_temp_dir: "/tmp"
 
 # if yq_install_origin: local

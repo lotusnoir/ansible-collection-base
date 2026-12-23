@@ -1,0 +1,40 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  any_errors_fatal: true
+  tasks:
+    - name: "Verify tasks"
+      when: not (ansible_facts.os_family in ['RedHat', 'Rocky', 'OracleLinux'] and ansible_facts.distribution_major_version == '8')
+      block:
+        - name: Collect packages as facts
+          ansible.builtin.package_facts:
+
+        - name: Check package installed
+          ansible.builtin.assert:
+            that:
+              - "'jq' in ansible_facts.packages"
+
+    - name: Convert YAML to JSON with yq, then read it with jq
+      ansible.builtin.shell: |
+        set -o pipefail
+        printf 'a:\n  - b: 42\n' | /usr/local/bin/yq -o=json | jq '.a[0].b'
+      args:
+        executable: /bin/bash
+      register: __tools_output
+      changed_when: false
+      failed_when: __tools_output.stdout != '42'
+
+    - name: Get yq version
+      ansible.builtin.command: /usr/local/bin/yq --version
+      register: __yq_version
+      changed_when: false
+      failed_when: __yq_version.stdout is not search('version v4\.46\.1$')
+
+    - name: Search leftovers in /tmp
+      ansible.builtin.find:
+        paths: /tmp
+        patterns: "yq_*"
+        file_type: any
+      register: __yq_leftovers
+      failed_when: __yq_leftovers.matched > 0

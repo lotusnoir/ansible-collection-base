@@ -11,20 +11,19 @@
     key: "{{ chrony_exporter_chrony_group }}"
   failed_when: false
   register: __chrony_group_lookup
-  # Evaluated on every run (not just install/upgrade), so the fact is
-  # always available below when rendering the systemd unit — otherwise a
-  # converge that skips the install block (already up to date) would leave
-  # this undefined and crash the template render.
 
 - name: "Warn if the chrony daemon group is missing"
   ansible.builtin.debug:
     msg: >-
       Group '{{ chrony_exporter_chrony_group }}' does not exist — chrony
-      does not appear to be installed on this host. chrony_exporter will be
-      installed/configured without the SupplementaryGroups membership, so
-      it won't be able to reach the chronyd control socket until chrony is
-      installed and this role is re-run.
+      does not appear to be installed on this host. chrony_exporter reports
+      chrony_up 0 until chronyd is running.
   when: __chrony_group_lookup.ansible_facts.getent_group is not defined
+
+# The accounts of the chrony daemon belong to the chrony package
+- name: "Create user"
+  ansible.builtin.include_tasks: create_user.yml
+  when: chrony_exporter_user not in ["root", "chrony", "_chrony"]
 
 - name: "Sources install tasks"
   ansible.builtin.include_tasks: install_src.yml
@@ -43,11 +42,11 @@
   register: __config_systemd
 
 - name: "Start service"
-  ansible.builtin.service:
+  ansible.builtin.systemd_service:
     name: chrony_exporter
     state: started
     enabled: true
     daemon_reload: true
   when:
-    - chrony_exporter_start_service
-    - __config_systemd.changed
+    - chrony_exporter_start_service | bool
+    - not (ansible_check_mode and __config_systemd is changed)

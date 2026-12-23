@@ -20,3 +20,15 @@
         state: started
         enabled: true
       when: ansible_facts.os_family == 'RedHat' and (ansible_facts.distribution_major_version | int) >= 9
+
+    - name: Create fake installer
+      ansible.builtin.copy:
+        dest: /root/fake_tehtris.run
+        mode: "0600"
+        content: |
+          #!/bin/bash
+          set -e
+          mkdir -p /opt/eGambit/das
+          echo "$@" > /opt/eGambit/das/installer_args
+          echo installer > /opt/eGambit/das/config.ini
+          printf '[Service]\nExecStart=/bin/sleep infinity\n[Install]\nWantedBy=multi-user.target\n' > /etc/systemd/system/dasc.service

@@ -1,0 +1,50 @@
+---
+# snoopyctl is missing from the Debian and Ubuntu packages, present in the upstream ones and in source builds
+- name: "Locate snoopy library"
+  ansible.builtin.shell: |
+    set -o pipefail
+    if [ -x {{ _snoopy_exec_path }}/snoopyctl ]; then
+      {{ _snoopy_exec_path }}/snoopyctl version | sed -n 's/^Snoopy library version:.*(path: \(.*\))$/\1/p'
+    else
+      dpkg -L snoopy | grep '/libsnoopy\.so$'
+    fi
+  args:
+    executable: /bin/bash
+  register: __snoopy_library
+  changed_when: false
+  failed_when: __snoopy_library.stdout | trim is not match('/.*libsnoopy\.so$')
+  check_mode: false
+
+# With two snoopy libraries preloaded, every command of the host crashes
+- name: "Search enabled snoopy libraries"
+  ansible.builtin.command: grep -E '^[^#]*libsnoopy\.so' /etc/ld.so.preload
+  register: __snoopy_preload
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: "Check no other snoopy library is enabled"
+  ansible.builtin.assert:
+    that: __snoopy_preload.stdout_lines | map('trim') | difference([__snoopy_library.stdout | trim]) | length == 0
+    fail_msg: >-
+      Another snoopy is enabled in /etc/ld.so.preload ({{ __snoopy_preload.stdout }}): run "snoopyctl disable"
+      from this installation and remove it first, or use the other snoopy_install_mode
+
+# This file applies to every command of the host: a library which cannot be loaded must never be written in it
+- name: "Check snoopy library can be loaded"
+  ansible.builtin.command: /bin/true
+  environment:
+    LD_PRELOAD: "{{ __snoopy_library.stdout | trim }}"
+  register: __snoopy_load
+  changed_when: false
+  failed_when: __snoopy_load.rc != 0 or __snoopy_load.stderr | length > 0
+  check_mode: false
+
+- name: "Enable snoopy (/etc/ld.so.preload)"
+  ansible.builtin.lineinfile:
+    path: /etc/ld.so.preload
+    line: "{{ __snoopy_library.stdout | trim }}"
+    create: true
+    owner: root
+    group: root
+    mode: '0644'

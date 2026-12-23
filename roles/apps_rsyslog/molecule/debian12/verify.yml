@@ -36,3 +36,28 @@
           ansible.builtin.assert:
             that: process_check.rc == 0
             fail_msg: "rsyslog is not running as root user"
+
+    - name: Send test messages
+      ansible.builtin.command: "logger -t {{ item }} molecule-message"
+      loop: [molecule_kept, molecule_ignored]
+      changed_when: false
+
+    # Strict pattern: Ansible logs its own commands to syslog, message included
+    - name: Wait for the message in the log file
+      ansible.builtin.command:
+        argv: [grep, -E, ' molecule_(kept|ignored)(\[[0-9]+\])?: molecule-message', /var/log/syslog]
+      register: __rsyslog_messages
+      retries: 10
+      delay: 2
+      until: "'molecule_kept' in __rsyslog_messages.stdout"
+      changed_when: false
+
+    - name: Check the custom rule is applied
+      ansible.builtin.assert:
+        that: "'molecule_ignored' not in __rsyslog_messages.stdout"
+
+    - name: Check journald still receives the messages
+      ansible.builtin.command: journalctl -t molecule_kept -o cat
+      register: __rsyslog_journal
+      changed_when: false
+      failed_when: "'molecule-message' not in __rsyslog_journal.stdout"

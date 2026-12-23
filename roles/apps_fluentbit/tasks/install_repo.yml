@@ -1,6 +1,17 @@
 ---
+- name: "Installation pending (check mode)"
+  ansible.builtin.debug:
+    msg: "fluent-bit would be installed from the Fluent Bit repository"
+  changed_when: true
+  when:
+    - ansible_check_mode
+    - not __installed_bin.stat.exists or fluentbit_install_force | bool
+
+# Skipped in check mode: the package is unknown until the repository is really added
 - name: "Repo install tasks"
-  when: (not __installed_bin.stat.exists) or fluentbit_install_force
+  when:
+    - not ansible_check_mode
+    - not __installed_bin.stat.exists or fluentbit_install_force | bool
   block:
     - name: "Debian tasks"
       ansible.builtin.include_tasks: setup-debian.yml
@@ -10,21 +21,22 @@
     - name: "Redhat tasks"
       ansible.builtin.include_tasks: setup-redhat.yml
       when:
-        - ansible_facts.os_family in ["RedHat", "Rocky", "OracleLinux"]
+        - ansible_facts.os_family == 'RedHat'
 
-    - name: "Ensure LimitNOFILE is set for systemd"
-      ansible.builtin.lineinfile:
-        path: /lib/systemd/system/fluent-bit.service
-        regexp: "^LimitNOFILE="
-        insertafter: "^Type=simple"
-        line: "LimitNOFILE={{ fluentbit_nofile_limit }}"
+# Not in the packaged unit, which is replaced by every package upgrade
+- name: "Ensure systemd override directory exists"
+  ansible.builtin.file:
+    path: /etc/systemd/system/fluent-bit.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
 
-    - name: "Ensure directories exist"
-      ansible.builtin.file:
-        path: "{{ item }}"
-        state: directory
-        mode: "0755"
-        owner: root
-        group: root
-      with_items:
-        - "{{ fluentbit_config_dir }}/conf.d"
+- name: "Configure systemd override"
+  ansible.builtin.template:
+    src: override.conf.j2
+    dest: /etc/systemd/system/fluent-bit.service.d/ansible.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart fluent-bit

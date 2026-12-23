@@ -1,0 +1,128 @@
+---
+- name: "Configuring service"
+  ansible.builtin.template:
+    src: "ufw.j2"
+    dest: "{{ ufw_config_file }}"
+    mode: "0644"
+  notify: Reload ufw
+  when: ufw_manage_config | bool
+
+- name: "REDHAT | Fix systemd starting failure"
+  when: ansible_facts.os_family in ["RedHat", "Rocky", "OracleLinux"]
+  block:
+    - name: "REDHAT 10+ | Install kernel modules extra for UFW"
+      ansible.builtin.dnf:
+        name:
+          - "kernel-modules-extra-{{ ansible_facts.kernel }}"
+        state: present
+        update_cache: true
+      when:
+        - ansible_facts.distribution in ['Rocky', 'RedHat']
+        - ansible_facts.distribution_major_version | int == 10
+        # The kernel of a container belongs to its host
+        - ansible_facts.virtualization_type | default('') not in ['docker', 'lxc', 'container', 'podman']
+
+    - name: "REDHAT 10+ | Load required netfilter modules"
+      community.general.modprobe:
+        name: "{{ item }}"
+        state: present
+      loop:
+        - xt_conntrack
+        - xt_state
+        - xt_comment
+        - xt_limit
+        - xt_addrtype
+      when:
+        - ansible_facts.distribution in ['Rocky', 'RedHat']
+        - ansible_facts.distribution_major_version | int == 10
+        # The kernel of a container belongs to its host
+        - ansible_facts.virtualization_type | default('') not in ['docker', 'lxc', 'container', 'podman']
+
+    - name: "REDHAT: Start service"
+      ansible.builtin.service:
+        daemon_reload: true
+        name: ufw
+        state: started
+        enabled: true
+      register: __ufw_service
+      notify: Restart ufw
+
+    # Drops and rebuilds every chain: only when the service has just been started
+    - name: "REDHAT: force-reload"  # noqa: no-handler
+      ansible.builtin.command: /usr/libexec/ufw/ufw-init force-reload
+      changed_when: false
+      failed_when: false
+      when: __ufw_service is changed
+
+- name: "Applying rules"
+  community.general.ufw:
+    comment: "{{ item.comment | default(omit) }}"
+    default: "{{ item.default | default(omit) }}"
+    delete: "{{ item.delete | default(omit) }}"
+    direction: "{{ item.direction | default(omit) }}"
+    from_ip: "{{ item.from_ip | default(omit) }}"
+    from_port: "{{ item.from_port | default(omit) }}"
+    insert: "{{ item.insert | default(omit) }}"
+    insert_relative_to: "{{ item.insert_relative_to | default(omit) }}"
+    interface: "{{ item.interface | default(omit) }}"
+    interface_in: "{{ item.interface_in | default(omit) }}"
+    interface_out: "{{ item.interface_out | default(omit) }}"
+    log: "{{ item.log | default(omit) }}"
+    logging: "{{ item.logging | default(omit) }}"
+    name: "{{ item.name | default(omit) }}"
+    proto: "{{ item.proto | default(omit) }}"
+    route: "{{ item.route | default(omit) }}"
+    rule: "{{ item.rule | default(omit) }}"
+    to_ip: "{{ item.to_ip | default(omit) }}"
+    to_port: "{{ item.to_port | default(omit) }}"
+  loop: "{{ ufw_rules }}"
+
+- name: "Configuring before rules"
+  ansible.builtin.template:
+    src: "before.rules.j2"
+    dest: "/etc/ufw/before.rules"
+    owner: "root"
+    group: "root"
+    mode: "0640"
+  notify: Reload ufw
+
+- name: "Configuring after rules"
+  ansible.builtin.template:
+    src: "after.rules.j2"
+    dest: "/etc/ufw/after.rules"
+    owner: "root"
+    group: "root"
+    mode: "0640"
+  notify: Reload ufw
+
+- name: "Check that enabling ufw does not lock the host out"
+  when:
+    - ufw_start_service | bool
+    - not ansible_check_mode
+  environment:
+    LC_ALL: C
+  block:
+    - name: "Read ufw status"
+      ansible.builtin.command: ufw status
+      register: __ufw_status
+      changed_when: false
+
+    - name: "Read ufw rules"
+      ansible.builtin.command: ufw show added
+      register: __ufw_added
+      changed_when: false
+
+    - name: "Refuse to enable a firewall without any rule"
+      ansible.builtin.fail:
+        msg: "ufw has no rule and would block every incoming connection, SSH included: add an SSH rule to ufw_rules, or set ufw_start_service to false."
+      when:
+        - "'Status: inactive' in __ufw_status.stdout"
+        - "'(None)' in __ufw_added.stdout"
+        - ufw_config.DEFAULT_INPUT_POLICY | default('DROP') != 'ACCEPT'
+        - ufw_before_rules | length == 0
+        - ufw_after_rules | length == 0
+
+- name: "Start and enable ufw"
+  community.general.ufw:
+    state: enabled
+  when: ufw_start_service | bool

@@ -1,5 +1,8 @@
 ---
+# A service installed in the same check run does not exist: it cannot be restarted
 - name: Restart elastic-agent
-  ansible.builtin.service:
+  ansible.builtin.systemd_service:
     name: elastic-agent
     state: restarted
+    daemon_reload: true
+  when: not ansible_check_mode

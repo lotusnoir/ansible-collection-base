@@ -29,3 +29,30 @@
           ansible.builtin.assert:
             that: process_check.rc == 0
             fail_msg: "conntrack_textfile_exporter is not running as root user"
+
+    - name: Track the connections of the container
+      ansible.builtin.command: iptables -I OUTPUT -p udp -m conntrack --ctstate NEW -j ACCEPT
+      changed_when: false
+
+    - name: Open a connection
+      ansible.builtin.shell: echo test > /dev/udp/192.0.2.1/5353
+      args:
+        executable: /bin/bash
+      changed_when: false
+
+    - name: Wait for its metric
+      ansible.builtin.command: grep -E '^conntrack_connections_out\{protocol="udp", source="[0-9.]+", destination="192.0.2.1", port="5353"\} 0$' /var/lib/node_exporter/conntrack_textfile_exporter.prom
+      register: __metric
+      retries: 10
+      delay: 1
+      until: __metric.rc == 0
+      changed_when: false
+
+    # A duplicate makes node_exporter reject the metrics
+    - name: Check the metric is still unique after other reads
+      ansible.builtin.shell: set -o pipefail; sleep 5; sort /var/lib/node_exporter/conntrack_textfile_exporter.prom | uniq -d
+      args:
+        executable: /bin/bash
+      register: __duplicates
+      changed_when: false
+      failed_when: __duplicates.stdout | length > 0

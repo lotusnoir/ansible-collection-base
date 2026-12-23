@@ -14,3 +14,33 @@
           ansible.builtin.assert:
             that:
               - "'cloud-init' in ansible_facts.packages"
+
+    - name: Read managed configuration
+      ansible.builtin.slurp:
+        src: "{{ item }}"
+      loop:
+        - /etc/cloud/cloud.cfg
+        - /etc/cloud/cloud.cfg.d/99-datasource_list.cfg
+      register: __cloudinit_cfg
+
+    - name: Check every stage has modules and the datasource is set
+      vars:
+        cfg: "{{ __cloudinit_cfg.results[0].content | b64decode | from_yaml }}"
+        datasource: "{{ __cloudinit_cfg.results[1].content | b64decode | from_yaml }}"
+      ansible.builtin.assert:
+        that:
+          - "'users-groups' in cfg.cloud_init_modules"
+          - "'runcmd' in cfg.cloud_config_modules"
+          - "'scripts-user' in cfg.cloud_final_modules"
+          - cfg.system_info.default_user.name | length > 0
+          - datasource.datasource_list == ['None']
+
+    - name: Look for state left after the reset
+      ansible.builtin.find:
+        paths: /var/lib/cloud
+        file_type: any
+      register: __cloudinit_state
+
+    - name: Check state was reset
+      ansible.builtin.assert:
+        that: __cloudinit_state.matched == 0

@@ -2,8 +2,10 @@
 - name: "Check for binary"
   ansible.builtin.stat:
     path: "{{ consul_agent_install_dir }}/{{ consul_agent_bin_name }}"
-  changed_when: false
   register: __installed_bin
+
+- name: "Create user"
+  ansible.builtin.include_tasks: create_user.yml
 
 - name: "Repo install tasks"
   ansible.builtin.include_tasks: install_repo.yml
@@ -13,13 +15,26 @@
   ansible.builtin.include_tasks: install_src.yml
   when: consul_agent_install_method == "src"
 
+- name: "Create dirs"
+  ansible.builtin.file:
+    path: "{{ item | trim }}"
+    state: directory
+    owner: "{{ consul_agent_user }}"
+    group: "{{ consul_agent_group }}"
+    mode: "0755"
+  loop:
+    - "{{ consul_agent_data_dir }}"
+    - "{{ consul_agent_config_dir }}"
+
+# The configuration can hold secrets (gossip key, ACL tokens): not world-readable, not shown by --diff
 - name: "Configuring consul"
   ansible.builtin.template:
     src: consul.hcl.j2
     dest: "{{ consul_agent_config_dir }}/consul.hcl"
     owner: "{{ consul_agent_user }}"
     group: "{{ consul_agent_group }}"
-    mode: "0644"
+    mode: "0640"
+  diff: false
   notify: Restart consul-agent
   when: consul_agent_config is defined and consul_agent_config | length > 0
 
@@ -29,8 +44,9 @@
     dest: "{{ consul_agent_config_dir }}/{{ item }}.json"
     owner: "{{ consul_agent_user }}"
     group: "{{ consul_agent_group }}"
-    mode: "0644"
-  with_items: "{{ consul_agent_config_d }}"
+    mode: "0640"
+  diff: false
+  loop: "{{ consul_agent_config_d | default({}, true) | list }}"
   notify: Restart consul-agent
   when: consul_agent_config_d is defined and consul_agent_config_d | length > 0
 
@@ -41,15 +57,16 @@
     owner: root
     group: root
     mode: "0644"
-  when: consul_agent_start_service
-  notify:
-    - Reload systemd
-    - Restart consul-agent
+  register: __consul_agent_unit
+  when: consul_agent_start_service | bool
+  notify: Restart consul-agent
 
 - name: "Start service"
-  ansible.builtin.service:
+  ansible.builtin.systemd_service:
     daemon_reload: true
     name: consul
     state: started
     enabled: true
-  when: consul_agent_start_service
+  when:
+    - consul_agent_start_service | bool
+    - not (ansible_check_mode and __consul_agent_unit is changed)

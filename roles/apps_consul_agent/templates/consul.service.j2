@@ -6,12 +6,14 @@ Description="HashiCorp Consul - A service mesh solution"
 Documentation=https://www.consul.io/
 Requires=network-online.target
 After=network-online.target
+{% if consul_agent_config | default('', true) | length > 0 %}
 ConditionFileNotEmpty={{ consul_agent_config_dir }}/consul.hcl
+{% endif %}
 
 [Service]
 EnvironmentFile=-/etc/default/consul
-User=consul
-Group=consul
+User={{ consul_agent_user }}
+Group={{ consul_agent_group }}
 ExecStart={{ consul_agent_install_dir }}/{{ consul_binary }} agent \
     	-config-dir={{ consul_agent_config_dir }} \
 	{{ consul_agent_systemd_args | default("") }}

@@ -7,7 +7,7 @@
 
 - name: "Creating user"
   ansible.builtin.user:
-    createhome: false
+    create_home: false
     group: "{{ elastic_agent_group }}"
     name: "{{ elastic_agent_user }}"
     shell: /bin/false

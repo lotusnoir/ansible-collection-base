@@ -10,9 +10,14 @@
       ansible.builtin.setup:
         gather_subset:
           - '!all'
-          - 'distribution'
+          - distribution
 
   tasks:
     - name: Include role
       ansible.builtin.include_role:
         name: ansible-apps_salt_minion
+      vars:
+        salt_minion_confighost: true
+        salt_minion_config: |
+          master: 127.0.0.1
+          id: molecule

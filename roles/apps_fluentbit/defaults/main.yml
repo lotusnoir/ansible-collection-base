@@ -53,7 +53,7 @@ fluentbit_inputs: ""
 #    buffer_chunk_size: 512K
 #    buffer_max_size:   1M
 #    refresh_interval:  60
-#    ignore_older: 1h    #help to not crash on start with too many open file
+#    ignore_older: 1h  # avoids a crash on start with too many open files
 #    mem_buf_limit: 50M
 fluentbit_filters: ""
 #  - name: modify

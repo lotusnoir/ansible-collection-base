@@ -20,3 +20,25 @@
         state: started
         enabled: true
       when: ansible_facts.os_family == 'RedHat' and (ansible_facts.distribution_major_version | int) >= 9
+
+    - name: Create test users
+      ansible.builtin.user:
+        name: "{{ item.name }}"
+        home: "{{ item.home }}"
+        shell: /bin/bash
+      loop:
+        - {name: listed, home: /srv/listed}
+        - {name: found, home: /home/found}
+
+    - name: Remove .bashrc of the listed user
+      ansible.builtin.file:
+        path: /srv/listed/.bashrc
+        state: absent
+
+    - name: Create .bashrc of the found user
+      ansible.builtin.copy:
+        content: "# kept\n"
+        dest: /home/found/.bashrc
+        owner: found
+        group: found
+        mode: "0600"

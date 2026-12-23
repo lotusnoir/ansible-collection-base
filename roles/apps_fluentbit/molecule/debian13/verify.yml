@@ -1,0 +1,45 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  any_errors_fatal: true
+  tasks:
+    - name: Collect services as facts
+      ansible.builtin.service_facts:
+
+    - name: Write a log line to the tailed file
+      ansible.builtin.lineinfile:
+        path: /tmp/vms.log
+        line: "2026-01-01T00:00:00 molecule info hello fluentbit"
+        create: true
+        mode: "0644"
+
+    - name: Wait for the parsed line in the output file
+      ansible.builtin.command: grep -F '"message":"hello fluentbit"' /var/log/fluentbit/molecule.out
+      changed_when: false
+      register: __fluentbit_out
+      retries: 20
+      delay: 3
+      until: __fluentbit_out.rc == 0
+
+    - name: Check HTTP server
+      ansible.builtin.uri:
+        url: http://127.0.0.1:9104/api/v1/uptime
+
+    - name: Get service properties
+      ansible.builtin.systemd_service:
+        name: fluent-bit
+      register: __fluentbit_unit
+
+    - name: Stat configuration
+      ansible.builtin.stat:
+        path: /etc/fluent-bit/fluent-bit.conf
+      register: __fluentbit_conf
+
+    - name: Check service, limit and rights
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.services['fluent-bit.service'].state == 'running'
+          - ansible_facts.services['fluent-bit.service'].status == 'enabled'
+          - __fluentbit_unit.status.LimitNOFILE == '262144'
+          - __fluentbit_conf.stat.mode == '0640'

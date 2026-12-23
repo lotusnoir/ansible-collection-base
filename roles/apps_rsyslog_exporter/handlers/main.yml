@@ -1,4 +1,13 @@
 ---
+# Only a profile already loaded. Never in a container, where it would replace the one of the host
+- name: "Reload rsyslogd AppArmor profile"
+  ansible.builtin.shell: |
+    systemd-detect-virt --quiet --container && exit 0
+    grep -q '^rsyslogd ' /sys/kernel/security/apparmor/profiles || exit 0
+    apparmor_parser -r /etc/apparmor.d/usr.sbin.rsyslogd && echo reloaded
+  register: __apparmor_reload
+  changed_when: "'reloaded' in __apparmor_reload.stdout"
+
 - name: "Restart rsyslog"
   ansible.builtin.service:
     name: "rsyslog"

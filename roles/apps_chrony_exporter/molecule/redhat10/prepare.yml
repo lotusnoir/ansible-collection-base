@@ -20,3 +20,43 @@
         state: started
         enabled: true
       when: ansible_facts.os_family == 'RedHat' and (ansible_facts.distribution_major_version | int) >= 9
+
+    - name: Set chronyd options
+      ansible.builtin.copy:
+        content: |
+          DAEMON_OPTS="-F 1 -x"
+          OPTIONS="-F 2 -x"
+        dest: "{{ '/etc/sysconfig/chronyd' if ansible_facts.os_family == 'RedHat' else '/etc/default/chrony' }}"
+        mode: "0644"
+
+    - name: Install chrony
+      ansible.builtin.package:
+        name: chrony
+        state: present
+
+    # The units of type notify (Ubuntu 26, EL10) do not start in a container
+    - name: Create override directory
+      ansible.builtin.file:
+        path: "/etc/systemd/system/{{ 'chronyd' if ansible_facts.os_family == 'RedHat' else 'chrony' }}.service.d"
+        state: directory
+        mode: "0755"
+      when: ansible_facts.distribution_release == 'resolute' or (ansible_facts.os_family == 'RedHat' and ansible_facts.distribution_major_version == '10')
+
+    - name: Adapt the unit to the container
+      ansible.builtin.copy:
+        content: |
+          [Unit]
+          ConditionVirtualization=
+          [Service]
+          Type=simple
+          NotifyAccess=none
+        dest: "/etc/systemd/system/{{ 'chronyd' if ansible_facts.os_family == 'RedHat' else 'chrony' }}.service.d/molecule.conf"
+        mode: "0644"
+      when: ansible_facts.distribution_release == 'resolute' or (ansible_facts.os_family == 'RedHat' and ansible_facts.distribution_major_version == '10')
+
+    - name: Start chrony
+      ansible.builtin.systemd_service:
+        name: "{{ 'chronyd' if ansible_facts.os_family == 'RedHat' else 'chrony' }}"
+        state: started
+        enabled: true
+        daemon_reload: true

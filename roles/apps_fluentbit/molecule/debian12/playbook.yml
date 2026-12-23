@@ -17,6 +17,8 @@
       ansible.builtin.include_role:
         name: ansible-apps_fluentbit
       vars:
+        fluentbit_http_server: "On"
+        fluentbit_http_bind: "127.0.0.1"
         fluentbit_inputs:
           - name: tail
             alias: vms
@@ -34,3 +36,11 @@
         fluentbit_outputs:
           - name: 'null'
             match: '*'
+        fluentbit_extra_confd:
+          - name: molecule
+            content: |
+              [OUTPUT]
+                  Name file
+                  Match vms
+                  Path /var/log/fluentbit
+                  File molecule.out

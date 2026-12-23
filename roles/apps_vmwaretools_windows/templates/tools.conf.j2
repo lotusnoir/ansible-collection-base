@@ -1,8 +1,8 @@
-{{ ansible_managed | comment }}                                                                                                                                                                                                                                                                                                                                                                                                             
+{{ ansible_managed | comment }}
 
 {% for cat in wmwaretools_config %}
 [{{ cat }}]
-{% for k,v in wmwaretools_config[cat].items() %}
+{% for k,v in wmwaretools_config[cat].items() if v | string | length > 0 %}
 {{ k }}={{ v }}
 {% endfor %}
 {%- endfor -%}

@@ -2,16 +2,17 @@
 - name: "Check for binary"
   ansible.builtin.stat:
     path: "{{ yq_install_dir }}/yq"
-  changed_when: false
   register: __installed_yq_bin
 
+# A binary that cannot run (wrong architecture, truncated) reports no version and is replaced
 - name: "Get current version"
-  ansible.builtin.shell: |
-    set -o pipefail
-    {{ yq_install_dir }}/yq --version | grep -oP 'version v\K[0-9.]+'
-  args:
-    executable: /bin/bash
+  ansible.builtin.command:
+    argv:
+      - "{{ yq_install_dir }}/yq"
+      - --version
   changed_when: false
+  failed_when: false
+  check_mode: false
   register: __installed_yq_version
   when: __installed_yq_bin.stat.exists
 
@@ -19,66 +20,135 @@
   ansible.builtin.uri:
     url: "{{ _yq_release_api_url }}"
   failed_when: false
+  check_mode: false
   register: __github_latest
   when:
     - yq_version == 'latest'
     - yq_install_origin == "internet"
 
-- name: "Replace version fact to latest"
+# yq_version itself cannot be replaced here: role parameters and extra vars have precedence over set_fact.
+# The "v" of the version is printed since yq 4.29 only.
+- name: "Set versions"
   ansible.builtin.set_fact:
-    yq_version: "{{ __github_latest.json.tag_name | default(_yq_default_version) | replace('v', '') }}"
-  when:
-    - yq_version == 'latest'
-    - yq_install_origin == "internet"
+    __yq_current: "{{ __yq_found }}"
+    __yq_target: >-
+      {{ yq_version if yq_version != 'latest'
+         else __github_latest.json.tag_name | default(__yq_found if __yq_found | length > 0 else _yq_default_version) | replace('v', '') }}
+  vars:
+    __yq_found: "{{ __installed_yq_version.stdout | default('', true) | regex_search('version v?([0-9.]+)', '\\1') | default([''], true) | first }}"
 
 - name: "Install tasks"
-  when: (not __installed_yq_bin.stat.exists) or (__installed_yq_version is defined and yq_version not in __installed_yq_version.stdout) or yq_install_force
+  when: __yq_current != __yq_target or yq_install_force | bool
+  vars:
+    __yq_url: "{{ yq_dl_url | replace('/vlatest/', '/v' ~ __yq_target ~ '/') }}"
+    __yq_checksum_url: "{{ yq_checksum_url | replace('/vlatest/', '/v' ~ __yq_target ~ '/') }}"
+    __yq_sha256: "{{ __yq_checksums.content | default('') | regex_search('SHA256 \\(' ~ (yq_pkg_name | regex_escape) ~ '\\) = ([0-9a-f]{64})', '\\1') }}"
+    __yq_on_controller: "{{ yq_install_origin == 'internet' and yq_dl_executor == 'localhost' }}"
   block:
+    - name: "Create temporary directory"
+      ansible.builtin.tempfile:
+        state: directory
+        path: "{{ yq_temp_dir }}"
+        prefix: yq_
+      register: __yq_tmp
+      changed_when: false
+      check_mode: false
+
     - name: "Copy local binary"
       ansible.builtin.copy:
         src: "{{ yq_local_files }}"
-        dest: "{{ yq_temp_dir }}/{{ yq_pkg_name }}"
+        dest: "{{ __yq_tmp.path }}/yq"
         mode: "0755"
-        force: true
+      changed_when: false
+      check_mode: false
       when: yq_install_origin == "local"
+
+    - name: "Get release checksums"
+      ansible.builtin.uri:
+        url: "{{ __yq_checksum_url }}"
+        return_content: true
+      register: __yq_checksums
+      until: __yq_checksums is succeeded
+      retries: 3
+      delay: 5
+      check_mode: false
+      delegate_to: "{{ 'localhost' if __yq_on_controller | bool else inventory_hostname }}"
+      become: "{{ false if __yq_on_controller | bool else omit }}"
+      when:
+        - yq_install_origin == "internet"
+        - yq_checksum_url | length > 0
 
     - name: "Download binary by host"
       ansible.builtin.get_url:
-        url: "{{ yq_dl_url }}"
-        dest: "{{ yq_temp_dir }}/{{ yq_pkg_name }}"
+        url: "{{ __yq_url }}"
+        checksum: "{{ 'sha256:' ~ (__yq_sha256 | first) if yq_checksum_url | length > 0 else omit }}"
+        dest: "{{ __yq_tmp.path }}/yq"
         timeout: 60
-        mode: "0644"
-        force: true
+        mode: "0755"
+      changed_when: false
+      check_mode: false
       when:
         - yq_install_origin == "internet"
         - yq_dl_executor == "host"
 
-    - name: "Download binary by localhost"
-      ansible.builtin.get_url:
-        url: "{{ yq_dl_url }}"
-        dest: "{{ yq_temp_dir }}/{{ yq_pkg_name }}"
-        timeout: 60
-        mode: "0644"
-        force: true
-      delegate_to: localhost
-      when:
-        - yq_install_origin == "internet"
-        - yq_dl_executor == "localhost"
+    - name: "Install from the controller"
+      when: __yq_on_controller | bool
+      block:
+        - name: "Create temporary directory on the controller"
+          ansible.builtin.tempfile:
+            state: directory
+            prefix: yq_
+          register: __yq_tmp_controller
+          changed_when: false
+          check_mode: false
+          delegate_to: localhost
+          become: false
 
-    - name: "Copy local binary"
-      ansible.builtin.copy:
-        src: "{{ yq_temp_dir }}/{{ yq_pkg_name }}"
-        dest: "{{ yq_temp_dir }}/{{ yq_pkg_name }}"
-        mode: "0755"
-        force: true
-      when:
-        - yq_install_origin == "internet"
-        - yq_dl_executor == "localhost"
+        - name: "Download binary by localhost"
+          ansible.builtin.get_url:
+            url: "{{ __yq_url }}"
+            checksum: "{{ 'sha256:' ~ (__yq_sha256 | first) if yq_checksum_url | length > 0 else omit }}"
+            dest: "{{ __yq_tmp_controller.path }}/yq"
+            timeout: 60
+            mode: "0644"
+          changed_when: false
+          check_mode: false
+          delegate_to: localhost
+          become: false
+
+        - name: "Copy binary to the host"
+          ansible.builtin.copy:
+            src: "{{ __yq_tmp_controller.path }}/yq"
+            dest: "{{ __yq_tmp.path }}/yq"
+            mode: "0755"
+          changed_when: false
+          check_mode: false
+
+      always:
+        - name: "Remove temporary directory on the controller"
+          ansible.builtin.file:
+            path: "{{ __yq_tmp_controller.path }}"
+            state: absent
+          changed_when: false
+          check_mode: false
+          delegate_to: localhost
+          become: false
+          when: __yq_tmp_controller.path is defined
 
     - name: "Install binary"
       ansible.builtin.copy:
-        src: "{{ yq_temp_dir }}/{{ yq_pkg_name }}"
+        src: "{{ __yq_tmp.path }}/yq"
         dest: "{{ yq_install_dir }}/yq"
         remote_src: true
+        owner: root
+        group: root
         mode: "0755"
-        force: true
+
+  always:
+    - name: "Remove temporary directory"
+      ansible.builtin.file:
+        path: "{{ __yq_tmp.path }}"
+        state: absent
+      changed_when: false
+      check_mode: false
+      when: __yq_tmp.path is defined

@@ -15,11 +15,22 @@
 
 Deploys extra Prometheus node_exporter textfile collector scripts: clones one or more git repositories of ready-made scripts onto the Ansible controller and copies them to the target, optionally injects custom content blocks into deployed scripts, and schedules them via cron.
 
-Supports Ubuntu (focal, jammy, noble, resolute), Debian (buster, bullseye, bookworm, trixie), Rocky (8, 9), OracleLinux (8, 9, 10) and RedHat (9 only), validated by the shared check.yml distribution assertion. When textfile_exporters_install_requirements is true, install.yml first enables the CodeReady Builder / CRB repository on Rocky (dnf with enablerepo: crb), RedHat (a manually written centos-stream mirror .repo file — see Notes) and OracleLinux (dnf with the ol<major>_codeready_builder repo id), since perl-IPC-Run and related requirements for building some collector scripts live there; it then installs the OS-specific requirement package list. It creates the textfile_exporters_install directory, then for each URL in textfile_exporters_urls delegates a git checkout/update to localhost (run_once, so each repo is only cloned once even across multiple target hosts) into /tmp/<repo-basename> and copies its content to the target's textfile_exporters_install directory. It can then inject custom blockinfile content into specific deployed scripts via textfile_exporters_content, and finally installs any number of cron jobs from textfile_exporter_cron.
+Installs the packages needed by the scripts (cron, moreutils, the prometheus client of python), clones the repositories of `textfile_exporters_urls` on the Ansible controller, adds the lines of `textfile_exporters_content`, copies the result to `textfile_exporters_install`, and creates the cron jobs of `textfile_exporter_cron`.
 
 ## Requirements
+- The EPEL repository on the RedHat family (see `lotusnoir.system_repo_epel`)
 - git available on the Ansible controller (checkout is delegated to localhost)
 - Internet access from the Ansible controller to the git repositories listed in textfile_exporters_urls
+
+## Supported platforms
+
+| OS | Versions |
+|----|----------|
+| Ubuntu | jammy, noble, resolute |
+| Debian | bullseye, bookworm, trixie |
+| Rocky | 8, 9, 10 |
+| OracleLinux | 8, 9, 10 |
+| RedHat | 8, 9, 10 |
 
 ## Role variables
 
@@ -35,26 +46,26 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 | Variable | Default | Description |
 |----------|---------|--------------|
-| `textfile_exporters_urls` | `[]` | List of git repository URLs (e.g. the official prometheus-community/node-exporter-textfile-collector-scripts or lotusnoir/prometheus-textfile_exporters) checked out on the controller and copied to the target — empty by default, meaning no scripts are deployed unless this is populated. |
+| `textfile_exporters_urls` | `[]` | List of git repository URLs (e.g. the official prometheus-community/node-exporter-textfile-collector-scripts or lotusnoir/prometheus-textfile_exporters) cloned on the controller and copied to the target. If several repositories have a file of the same name, the last one wins. |
 | `textfile_exporters_install` | `/opt/prometheus_textfile_exporters` | Target directory where all cloned repositories' content is copied. |
-| `textfile_exporters_content` | `[]` | List of {name, after, content, marker (optional)} entries, each used as a blockinfile call on an existing deployed script (name = full path) to inject custom values (e.g. vCenter URL/credentials for a vsphere_vm_attributes.sh script) after a given anchor line. |
+| `textfile_exporters_content` | `[]` | List of {name, after, content, mode (optional), marker (optional)}: lines to add in a script (`name`: full path on the target) after the line `after`, e.g. the credentials of vsphere_vm_attributes.sh. `marker` must be a comment containing `{mark}`. |
 | `textfile_exporter_cron` | `[]` | List of cron job definitions (name, job, plus any ansible.builtin.cron parameter such as minute/hour/day/user/special_time/cron_file) scheduling the deployed scripts to run periodically and write their .prom output. |
 
 __textfile_exporters_requirements (vars/<os>.yml, e.g. vars/debian.yml): the OS-specific package list installed when textfile_exporters_install_requirements is true — on Debian this is cron, moreutils and python3-prometheus-client; other supported OS families have their own vars/<family-or-distribution>.yml with an equivalent list, loaded via the standard first-found lookup.
 
 ### Notes
 
-> Git checkout (deploy_scripts.yml) is delegated to localhost with run_once: true — the Ansible controller itself must have outbound internet/git access to every URL in textfile_exporters_urls, and the checkout happens exactly once per play run regardless of how many hosts are targeted (shared /tmp/<repo-basename> clone, then copied out to each host).
+> Files removed from a repository are not removed from the targets.
 >
-> The RedHat CRB-equivalent repository is not enabled via subscription-manager (as would be typical on registered RHEL) but via a manually authored .repo file pointing at the public CentOS Stream mirror (mirror.stream.centos.org) — this works for RHEL-compatible unregistered/community use cases but diverges from official Red Hat repository management, and assumes CentOS Stream package compatibility with the target RHEL version.
+> The repositories are cloned once per play on the controller, in a temporary directory, by the user who runs Ansible (without become): private repositories need the keys of this user.
 >
-> textfile_exporters_content's blockinfile insertafter anchor (item.after) must already exist in the target script for the injection to apply in the expected location — if the deployed script's content changes upstream (e.g. the git repo is updated) and no longer contains that anchor line, the block may be inserted in an unexpected position or the task may behave differently than intended.
+> On RedHat, moreutils needs a package of CodeReady Builder: the role adds the equivalent CentOS Stream repository (its archive for version 8) in /etc/yum.repos.d/crb.repo instead of using subscription-manager.
 >
-> No checksum/signature verification or pinned git ref (tag/commit) is used for the cloned repositories — textfile_exporters_urls as shown in the commented defaults points at git repo HEADs; a change upstream is picked up on the next controller-side git checkout without any explicit version pinning mechanism in this role.
+> If the line `after` is missing in the script, the custom lines are added at its end.
 >
-> Credentials for any script requiring them (the commented vsphere_vm_attributes.sh example embeds VSPHERE_USER/VSPHERE_PWD) are typically supplied in plaintext via textfile_exporters_content — no vault/secret-lookup indirection is built into the role; protecting these values is left to the caller.
+> The scripts are those of the default branch of each repository at the time of the run, and run as root from cron: only use repositories that you trust.
 >
-> Requires only ansible.builtin (dnf, copy, package, file, include_tasks, set_fact, git, blockinfile, cron) — no external collection dependency, and meta/main.yml declares dependencies: [].
+> The scripts are installed with the mode 0755. Set `mode` (e.g. `"0700"`) in `textfile_exporters_content` when the custom lines hold a password.
 >
 
 ## Generated files layout
@@ -71,7 +82,6 @@ __textfile_exporters_requirements (vars/<os>.yml, e.g. vars/debian.yml): the OS-
 |-----|-------|
 | `always` | check.yml, OS vars loading, success run flag — applied at the role's main.yml level. |
 | `deploy` | CRB/codeready-builder repo enablement, requirement package install, script directory creation, git checkout + copy, custom content injection. |
-| `scripts` | Git checkout + copy of textfile_exporters_urls, and custom content injection via textfile_exporters_content — a subset of deploy focused specifically on script content, without the OS requirement/package install steps. |
 | `cron` | Cron job installation from textfile_exporter_cron only. |
 
 ## Examples
@@ -86,8 +96,7 @@ Default behavior: create the scripts directory and install the OS-specific requi
   gather_facts: true
   roles:
     - role: ansible-apps_textfile_exporters # or lotusnoir.base.apps_textfile_exporters
-vars: {}
-
+  vars: {}
 ```
 
 Deploy the official node_exporter textfile collector scripts repository and schedule one of its scripts via cron every 5 minutes.
@@ -100,7 +109,7 @@ Deploy the official node_exporter textfile collector scripts repository and sche
   gather_facts: true
   roles:
     - role: ansible-apps_textfile_exporters # or lotusnoir.base.apps_textfile_exporters
-vars:
+  vars:
     textfile_exporters_urls:
       - "https://github.com/prometheus-community/node-exporter-textfile-collector-scripts.git"
     textfile_exporter_cron:
@@ -108,7 +117,6 @@ vars:
         job: "/opt/prometheus_textfile_exporters/sssd_check.sh | sponge /etc/prometheus/node_exporter_textfiles/sssd_check.prom"
         minute: "*/5"
         user: root
-
 ```
 
 Deploy a custom repository of scripts and inject vCenter connection details into one of its scripts after the shebang line.
@@ -121,16 +129,18 @@ Deploy a custom repository of scripts and inject vCenter connection details into
   gather_facts: true
   roles:
     - role: ansible-apps_textfile_exporters # or lotusnoir.base.apps_textfile_exporters
-vars:
+  vars:
     textfile_exporters_urls:
       - "https://github.com/lotusnoir/prometheus-textfile_exporters.git"
     textfile_exporters_content:
       - name: "{{ textfile_exporters_install }}/vsphere_vm_attributes.sh"
-        after: "#!/bin/bash"
+        after: "#!/usr/bin/env bash"
+        mode: "0700"
         content: |
-          VSPHERE_URL="https://vcenter.example.org"
+          USE_VAULT="false"
+          VSPHERE_SERVER="vcenter.example.org"
           VSPHERE_USER="svc-prometheus"
-          VSPHERE_PWD="{{ vault_vsphere_password }}"
+          VSPHERE_PASS="{{ vault_vsphere_password }}"
 ```
 
 ## License

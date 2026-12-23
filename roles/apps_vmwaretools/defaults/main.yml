@@ -1,5 +1,5 @@
 ---
-# regex of primary ip address to find primary-nics
+# Beginning (or regex) of the IPv4 address of the primary interface, used to set primary-nics
 vmwaretools_primary_int_subnet: "172."
 wmwaretools_config:
   guestinfo:

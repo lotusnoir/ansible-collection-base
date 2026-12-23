@@ -2,7 +2,7 @@
 galaxy_info:
   author: lotusnoir
   role_name: apps_rsyslog
-  description: "Install and configure rsyslog log forwarder"
+  description: "Installs rsyslog and manages its main configuration and the files of `/etc/rsyslog.d/`."
   license: "Apache License, Version 2.0"
   min_ansible_version: "2.8"
 

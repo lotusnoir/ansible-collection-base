@@ -1,0 +1,59 @@
+---
+# Without terminal (setsid), hstr always gives the variant which works on kernels with and without TIOCSTI.
+# With one, the answer is the one valid for root, not for the other users.
+- name: "Get hstr configuration"
+  ansible.builtin.command: setsid --wait hstr --show-configuration
+  register: __hstr_configuration
+  changed_when: false
+  check_mode: false
+
+- name: "Get users from passwd"
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ item }}"
+  loop: "{{ hstr_enable_users_list }}"
+  register: __hstr_passwd
+
+- name: "Find existing user .bashrc files in /home"
+  ansible.builtin.find:
+    paths: /home
+    patterns: .bashrc
+    file_type: file
+    hidden: true
+    recurse: true
+    depth: 2
+  register: __hstr_bashrc_files
+  when: hstr_enable_users_all | bool
+
+# force: false only creates a missing file, an existing one keeps its content and rights
+- name: "Ensure .bashrc exists"
+  ansible.builtin.copy:
+    content: ""
+    dest: "{{ item.value[4] }}/.bashrc"
+    owner: "{{ item.key }}"
+    group: "{{ item.value[2] }}"
+    mode: "0644"
+    force: false
+  loop: "{{ __hstr_skel + __hstr_root + __hstr_users }}"
+  loop_control:
+    label: "{{ item.value[4] }}/.bashrc"
+  register: __hstr_bashrc
+  vars:
+    # Same format as getent: name, [password, uid, gid, gecos, home, shell]
+    __hstr_skel: "{{ [{'key': 'root', 'value': ['', '0', '0', '', '/etc/skel']}] if hstr_enable_skel | bool else [] }}"
+    __hstr_root: "{{ [{'key': 'root', 'value': ['', '0', '0', '', '/root']}] if hstr_enable_user_root | bool else [] }}"
+    __hstr_users: "{{ __hstr_passwd.results | map(attribute='ansible_facts.getent_passwd') | map('dict2items') | flatten }}"
+
+- name: "Add hstr config to .bashrc"
+  ansible.builtin.blockinfile:
+    path: "{{ item }}"
+    # hstr >= 3 prints an "Error:" line on stdout when there is no terminal
+    block: "{{ __hstr_configuration.stdout_lines | reject('match', 'Error:') | join('\n') | trim }}"
+    marker: "# {mark} ANSIBLE MANAGED BLOCK: hstr config"
+  loop: "{{ (__hstr_configured + __hstr_found) | unique }}"
+  vars:
+    # In check mode, a missing file has not been created
+    __hstr_configured: >-
+      {{ (__hstr_bashrc.results | rejectattr('changed') if ansible_check_mode else __hstr_bashrc.results)
+         | map(attribute='item') | map(attribute='value') | map(attribute=4) | map('regex_replace', '$', '/.bashrc') | list }}
+    __hstr_found: "{{ __hstr_bashrc_files.files | default([]) | map(attribute='path') | list }}"

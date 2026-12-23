@@ -13,59 +13,58 @@
 
 ## Description
 
-Installs and configures VMware Tools on Windows VMware guests: downloads and silently installs the official VMware Tools exe if not already present, then auto-detects the primary network adapter by subnet match and templates tools.conf.
+Installs VMware Tools on Windows virtual machines and configures the network adapters reported to vSphere.
 
-Declared to support only Windows 2019, like other Windows-only lotusnoir roles (tasks/check.yml is skipped on Windows, so there is no actual runtime OS version validation). tasks/install.yml checks whether vmtoolsd.exe already exists under Program Files and also captures its reported version via --version (for diagnostics only — see Notes), and if not installed, downloads a hardcoded VMware Tools release exe directly from packages.vmware.com and runs it silently (/S /v "/qn REBOOT=R ADDLOCAL=ALL REMOVE=Hgfs" — installing everything except the Hgfs/shared-folders feature). It then always imports configure.yml, which — only when ansible_virtualization_type == "VMware" — auto-detects private_interface by matching vmwaretools_primary_int_subnet against each Windows network adapter's IPv4 address and templates tools.conf under ProgramData.
+On VMware virtual machines only, installs VMware Tools silently when they are missing (all features except shared folders), then finds the network adapter of the primary subnet and deploys `tools.conf`.
 
 ## Requirements
+- Collection `ansible.windows`
 
-none
+## Supported platforms
+
+| OS | Versions |
+|----|----------|
+| Windows | 2019 |
 
 ## Role variables
 
 See [variables](/defaults/main.yml) for the full list with raw defaults.
 
-### Install (currently unused placeholders)
+### Install
 
 | Variable | Default | Description |
 |----------|---------|--------------|
-| `(none active)` | n/a | defaults/main.yml contains three commented-out variables (wmwaretools_version, wmwaretools_package_name, wmwaretools_download_url) hinting at a planned configurable-version download mechanism modeled after windows_exporter — none of them are active; the actual install task uses a single fully hardcoded URL and filename instead (see Notes). |
+| `vmwaretools_download_url` | VMware Tools 11.1.1 (x64) | URL of the installer, see https://packages.vmware.com/tools/releases/. |
 
 ### Configuration
 
 | Variable | Default | Description |
 |----------|---------|--------------|
-| `vmwaretools_primary_int_subnet` | `172.` | Substring matched against each Windows network adapter's IPv4 address to auto-select the guestinfo primary-nics value — same simple string-containment logic as the Linux sibling role. |
-| `wmwaretools_config` | see defaults (nested dict) | Rendered as-is into tools.conf — ships with [guestinfo] only by default (exclude-nics: docker*,br-*,veth*,lo*,vEthernet* — note the extra vEthernet* pattern specific to the Windows/Hyper-V-adjacent virtual adapters compared to the Linux role; primary-nics: {{ private_interface }}); note the variable name is missing the leading 'v' of 'vmwaretools', consistent with the Linux sibling role. |
+| `vmwaretools_primary_int_subnet` | `172.` | Text searched in the IPv4 addresses to find the primary adapter. It can match anywhere in the address (`172.` also matches `10.172.0.1`), and the last matching adapter is used. |
+| `wmwaretools_config` | `[guestinfo]` with `exclude-nics` and `primary-nics` | Content of `tools.conf`: one key per section, holding its options. Options with an empty value are left out. The name really starts with `wmware`, as in the Linux role. |
 
-None — no vars/ directory; the only internal state is the private_interface fact computed at runtime inside configure.yml.
+The fact `private_interface` holds the name of the adapter found, or an empty string.
 
 ### Notes
 
-> tasks/check.yml (the shared distribution-support assertion) is skipped entirely when ansible_os_family == "Windows" (same pattern as other Windows-only lotusnoir roles) — there is no actual runtime validation that the target is Windows 2019 specifically.
+> Installed VMware Tools are never upgraded: changing `vmwaretools_download_url` has no effect on them.
 >
-> The download URL and installer filename (VMware-tools-11.1.1-16303738-x86_64.exe) are fully hardcoded in tasks/install.yml rather than built from a version variable — the three commented-out defaults (wmwaretools_version/_package_name/_download_url) suggest an intended but never-wired-up configurable mechanism; bumping the VMware Tools version currently requires editing the task file itself, not overriding a variable.
+> The installer may need a reboot, which is left to the caller.
 >
-> Idempotence is presence-only: the role only checks whether vmtoolsd.exe exists — it separately queries the installed version via --version (_vmwaretools_version_check) but this result is captured and never compared against anything or used to decide whether to reinstall; it appears to be diagnostic/debug output left in place rather than active logic.
+> The installer is not checked: VMware publishes no checksum next to it.
 >
-> No checksum/signature verification is performed on the downloaded exe from packages.vmware.com.
+> Nothing is done on a machine which is not a VMware guest. The role needs the facts `virtual` and `interfaces`.
 >
-> The silent-install arguments explicitly exclude the Hgfs feature (REMOVE=Hgfs) — host/guest shared folders are deliberately not installed; this is a design choice, not an omission, consistent with typical server-oriented VMware Tools deployments.
+> Any Windows release is accepted (only 2019 is declared), other systems skip the role. The role needs the facts `distribution` and `os_family`.
 >
-> configure.yml's interface-detection task uses item.connection_name directly as private_interface — unlike the Linux role, which derives the interface device name from the matched ansible_<if> fact key — reflecting Windows network adapters being addressed by connection name rather than a device/interface name.
->
-> wmwaretools_config/vmwaretools_primary_int_subnet share the same naming quirk (missing leading 'v') as the Linux sibling role — kept for consistency/backward compatibility across both role variants rather than a one-off typo.
->
-> tools.conf is only templated (and the Restart vmwaretools windows handler only notified) when wmwaretools_config is defined and non-empty, and only when ansible_virtualization_type == VMware — on a non-VMware Windows host, configure.yml's block is skipped entirely after VMware Tools has already been installed by install.yml.
->
-> No external collection dependency beyond ansible.windows — meta/main.yml declares dependencies: [].
+> Not covered by CI: the Molecule scenarios run on Linux, where the role is skipped.
 >
 
 ## Generated files layout
 
 ```
-C:\Program Files\VMware\VMware Tools\vmtoolsd.exe
-C:\ProgramData\VMware\VMware Tools\tools.conf   (only when wmwaretools_config is set and ansible_virtualization_type == VMware)
+C:\Program Files\VMware\VMware Tools\
+C:\ProgramData\VMware\VMware Tools\tools.conf
 
 ```
 
@@ -73,41 +72,35 @@ C:\ProgramData\VMware\VMware Tools\tools.conf   (only when wmwaretools_config is
 
 | Tag | Scope |
 |-----|-------|
-| `always` | Entire role (check skipped on Windows, install.yml, configure.yml) — no granular tags defined in this role. |
+| `always` | Entire role (check.yml, install.yml) — no granular tags defined in this role. |
 
 ## Handlers
 
 | Handler | Description |
 |---------|--------------|
-| `Restart vmwaretools windows` | Restarts the VMTools Windows service — notified when tools.conf is templated; skipped entirely in check mode (when: not ansible_check_mode). |
+| `Restart vmwaretools windows` | Restarts the `VMTools` service when `tools.conf` changes. |
 
 ## Examples
 
-Default behavior: install the pinned VMware Tools 11.1.1 release, auto-detect the 172.x primary adapter, and apply default guestinfo settings — configure.yml is a no-op on non-VMware hosts.
+Install VMware Tools and declare the adapter in 172.x as primary.
 
 ```yaml
 ---
-- hosts: apps_vmwaretools_windows
-  become: true
-  become_method: sudo
+- hosts: windows
   gather_facts: true
   roles:
-    - role: ansible-apps_vmwaretools_windows # or lotusnoir.base.apps_vmwaretools_windows
-vars: {}
-
+    - role: ansible-apps_vmwaretools_windows
 ```
 
-Match the management network on a different subnet pattern for guestinfo primary-nics detection.
+Primary adapter in another subnet.
 
 ```yaml
 ---
-- hosts: apps_vmwaretools_windows
-  become: true
-  become_method: sudo
+- hosts: windows
   gather_facts: true
   roles:
-    - role: ansible-apps_vmwaretools_windows # or lotusnoir.base.apps_vmwaretools_windows
-vars:
+    - role: ansible-apps_vmwaretools_windows
+  vars:
     vmwaretools_primary_int_subnet: "10.20."
 ```
 

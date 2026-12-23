@@ -1,7 +1,13 @@
 ---
 _chrony_exporter_default_version: '0.15.0'
 _chrony_exporter_release_api_url: "https://api.github.com/repos/SuperQ/chrony_exporter/releases/latest"
-_chrony_exporter_release_tag_api_url: "https://api.github.com/repos/SuperQ/chrony_exporter/releases/tags/v{{ chrony_exporter_version }}"
+
+# Release to install. "latest" is the tag given by GitHub, or without answer the installed version, or the default one
+_chrony_exporter_release: >-
+  {{ chrony_exporter_version if chrony_exporter_version != 'latest' or chrony_exporter_install_origin == 'local'
+     else (__chrony_exporter_latest.json.tag_name | default(_chrony_exporter_installed_version, true) | default(_chrony_exporter_default_version, true) | regex_replace('^v', '')) }}
+_chrony_exporter_installed_version: >-
+  {{ (__chrony_exporter_installed.stdout | default('') ~ __chrony_exporter_installed.stderr | default('')) | regex_findall('version v?([0-9][^ ,]*)') | first | default('') }}
 
 _chrony_exporter_arch_map:
   x86_64: amd64

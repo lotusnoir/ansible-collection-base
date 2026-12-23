@@ -1,0 +1,7 @@
+{{ ansible_managed | comment }}
+[Service]
+LimitNOFILE={{ fluentbit_nofile_limit }}
+{% if fluentbit_config_dir != '/etc/fluent-bit' %}
+ExecStart=
+ExecStart=/opt/fluent-bit/bin/fluent-bit -c {{ fluentbit_config_dir }}/fluent-bit.conf
+{% endif %}

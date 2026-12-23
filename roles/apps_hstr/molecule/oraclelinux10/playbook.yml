@@ -16,3 +16,9 @@
     - name: Include role
       ansible.builtin.include_role:
         name: ansible-apps_hstr
+      vars:
+        hstr_enable_skel: true
+        hstr_enable_user_root: true
+        hstr_enable_users_all: true
+        hstr_enable_users_list:
+          - listed

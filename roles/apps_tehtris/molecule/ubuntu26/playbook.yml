@@ -10,9 +10,13 @@
       ansible.builtin.setup:
         gather_subset:
           - '!all'
-          - 'distribution'
+          - distribution
 
   tasks:
     - name: Include role
       ansible.builtin.include_role:
         name: ansible-apps_tehtris
+      vars:
+        tehtris_install_url: "file:///root/fake_tehtris.run"
+        tehtris_server: "127.0.0.1"
+        tehtris_tag: "molecule"

@@ -13,13 +13,23 @@
 
 ## Description
 
-Installs and configures Elastic Agent as a standalone or Fleet-managed agent: downloads a release tarball from Elastic's official artifacts (or a local mirror), installs it via the official `elastic-agent install` CLI, deploys elastic-agent.yml and inputs.d/*.json from role variables, and optionally disables swap via a systemd override.
+Installs and configures Elastic Agent as a standalone or Fleet-managed agent: downloads a release tarball from Elastic's official artifacts (or a local mirror), installs it via the official `elastic-agent install` CLI, deploys elastic-agent.yml and inputs.d/*.yml from role variables, and optionally disables swap via a systemd override.
 
-Supports Ubuntu (focal, jammy, noble, resolute), Debian (bullseye, bookworm, trixie) and RedHat/Rocky/OracleLinux (8, 9, 10), validated by the shared check.yml distribution assertion, with OS-specific variables loaded via the usual first-found vars/ lookup. install.yml checks for an existing `/usr/bin/elastic-agent` binary; if `elastic_agent_version` is "latest", it resolves the current tag via the GitHub releases API (internet origin only). The install itself (tasks/install_src.yml — only method currently supported) is skipped entirely when the binary already exists, its reported version already matches elastic_agent_version, and elastic_agent_install_force is false. Otherwise it creates a dedicated user if elastic_agent_user is not root, installs archive-handling packages (bzip2/gzip/unzip/tar), fetches the release tarball (from the host itself, from the Ansible controller then copied over, or from a local file), uninstalls any previous installation, unpacks the tarball, and runs `elastic-agent install --non-interactive` (with optional elastic_agent_install_flags, e.g. Fleet enrollment or Fleet Server bootstrap flags) to register it as a systemd service. install.yml then templates elastic-agent.yml and inputs.d/*.json (standalone configuration — not used for pure Fleet-managed enrollment), cleans up temporary download/extraction artifacts, and optionally deploys a systemd override disabling swap for the elastic-agent service.
+Downloads the release tarball (by the host, by the Ansible controller, or from a local file), checks its SHA512 and runs the official `elastic-agent install`, which creates the systemd service. The install is skipped when the installed version is already `elastic_agent_version`. `elastic-agent.yml` and `inputs.d/*.yml` are for standalone agents; a Fleet-managed agent is enrolled with `elastic_agent_install_flags`.
 
 ## Requirements
 - A systemd-based target OS (elastic-agent is installed/managed as a systemd unit)
 - Outbound HTTPS access to artifacts.elastic.co (and api.github.com for version resolution) when elastic_agent_install_origin: internet
+
+## Supported platforms
+
+| OS | Versions |
+|----|----------|
+| Ubuntu | jammy, noble, resolute |
+| Debian | bullseye, bookworm, trixie |
+| Rocky | 8, 9, 10 |
+| OracleLinux | 8, 9, 10 |
+| RedHat | 8, 9, 10 |
 
 ## Role variables
 
@@ -36,7 +46,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 | Variable | Default | Description |
 |----------|---------|--------------|
-| `elastic_agent_group / elastic_agent_user` | `root` / `root` | System account elastic-agent runs/is installed as. Left at root by default (unlike other Axione src-install roles) — set to a non-root pair to trigger dedicated user creation (create_user.yml). |
+| `elastic_agent_group / elastic_agent_user` | `root` / `root` | Owner of the configuration files, created when it is not root. The service itself runs as root, unless `--unprivileged` is given in elastic_agent_install_flags: set then `elastic-agent-user` / `elastic-agent`. |
 | `elastic_agent_install_origin` | `internet` | `internet` downloads the release tarball from elastic_agent_dl_url; `local` copies it instead from elastic_agent_local_files. |
 | `elastic_agent_dl_executor` | `host` | Only used when elastic_agent_install_origin is 'internet'. `host` downloads directly on the target host; `localhost` downloads on the Ansible controller first, then copies it to the target. |
 | `elastic_agent_version` | `9.0.3` | Elastic Agent version to install (or 'latest', resolved dynamically via the GitHub releases API when elastic_agent_install_origin is internet). |
@@ -44,38 +54,34 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 | `elastic_agent_arch` | `x86_64` | Architecture component of the release archive file name — not auto-detected from ansible_facts.architecture, unlike some sibling roles. |
 | `elastic_agent_pkg_name` | `elastic-agent-{{ elastic_agent_version }}-{{ elastic_agent_distrib }}-{{ elastic_agent_arch }}.tar.gz` | Release archive file name, built from version/distrib/arch. |
 | `elastic_agent_dl_url` | `https://artifacts.elastic.co/downloads/beats/elastic-agent/{{ elastic_agent_pkg_name }}` | Download URL used when elastic_agent_install_origin is 'internet' — downloads are checksum-verified against the companion `.sha512` file published alongside the artifact. |
-| `elastic_agent_temp_dir` | `/tmp` | Working directory on the target host for downloading/copying and unarchiving the release package. |
+| `elastic_agent_temp_dir` | `/tmp` | Parent of the temporary directory used on the target host (about 2 GB, must not be mounted noexec), and download directory on the controller with `elastic_agent_dl_executor: localhost`. |
 | `elastic_agent_local_files` | `~/Downloads/shared-files/{{ role_path | basename }}/{{ elastic_agent_pkg_name }}` | Path on the Ansible controller to the release archive, used when elastic_agent_install_origin is 'local'. |
 
 ### Configuration
 
 | Variable | Default | Description |
 |----------|---------|--------------|
-| `elastic_agent_disable_swap` | `false` | If true, deploys a systemd override (/etc/systemd/system/elastic-agent.service.d/limits.conf) setting MemorySwapMax=0 for the elastic-agent service. |
-| `elastic_agent_config_path` | `/opt/Elastic/Agent` | Base directory where elastic-agent.yml and inputs.d/*.json are deployed (standard install location used by the official elastic-agent installer). |
-| `elastic_agent_install_flags` | `` | Extra flags appended to `elastic-agent install --non-interactive`, e.g. --fleet-server-es=, --fleet-server-service-token=, --fleet-server-policy=, --url=/--enrollment-token= for Fleet enrollment, or --install-servers for a Fleet Server node. |
+| `elastic_agent_disable_swap` | `false` | If true, deploys a systemd override (/etc/systemd/system/elastic-agent.service.d/limits.conf) setting MemorySwapMax=0 for the elastic-agent service; if false, this override is removed. |
+| `elastic_agent_config_path` | `/opt/Elastic/Agent` | Base directory where elastic-agent.yml and inputs.d/*.yml are deployed (install location of the official installer: to change it, also give `--base-path` in elastic_agent_install_flags). |
+| `elastic_agent_install_flags` | `` | Extra flags appended to `elastic-agent install --non-interactive`, e.g. --fleet-server-es=, --fleet-server-service-token=, --fleet-server-policy=, --url=/--enrollment-token= for Fleet enrollment, or --install-servers for a Fleet Server node. Only used when the agent is installed or upgraded. |
 | `elastic_agent_config` | `` | Raw YAML content (inputs/outputs) rendered as-is to elastic-agent.yml via a template — standalone mode only; left empty, no elastic-agent.yml is deployed at all (e.g. pure Fleet-managed agents configured entirely through elastic_agent_install_flags). |
-| `elastic_agent_config_d` | `[]` | List of {name, content} entries, each rendered to inputs.d/<name>.json — additional standalone input definitions (filestream, syslog, docker log collection, etc.). |
+| `elastic_agent_config_d` | `[]` | List of {name, content} entries, each rendered to inputs.d/<name>.yml  — additional standalone input definitions (filestream, syslog, docker log collection, etc.). |
 
-_elastic_agent_default_version and _elastic_agent_release_api_url (internal, vars/main.yml-style, used only inside install_src.yml): _elastic_agent_release_api_url is the GitHub API endpoint queried to resolve elastic_agent_version: latest into a concrete tag when elastic_agent_install_origin is internet; _elastic_agent_default_version is the fallback value used if that API call fails. Not meant to be overridden directly.
+Internal variable (`vars/main.yml`): `_elastic_agent_release_api_url`, the GitHub API endpoint used to resolve `elastic_agent_version: latest`.
 
 ### Notes
 
-> Idempotent: install_src.yml skips the entire install block when /usr/bin/elastic-agent already exists and its reported version (elastic-agent version | grep Binary) already matches elastic_agent_version, unless elastic_agent_install_force is true.
+> **An upgrade is a full reinstall**: the previous agent is stopped and its directory removed (state, Fleet enrollment, agent ID). Keep valid enrollment flags in `elastic_agent_install_flags` when changing the version of a Fleet-managed agent, or upgrade it from Fleet.
 >
-> GitHub API resolution for elastic_agent_version: latest has no authentication and uses failed_when: false — a transient GitHub API rate-limit or outage silently falls back to _elastic_agent_default_version rather than failing the play; pin an explicit elastic_agent_version in constrained/offline/rate-limited environments.
+> `latest` is resolved by the GitHub API without authentication (60 requests per hour and per IP address): the role fails if it does not answer after 3 tries.
 >
-> Download checksum verification relies on Elastic publishing a `.sha512` file alongside each release artifact (checksum: 'sha512:{{ elastic_agent_dl_url }}.sha512') — this only applies to the internet origin; a local archive (elastic_agent_install_origin: local) is copied as-is with no checksum check.
+> The task running `elastic-agent install` is hidden (`no_log`) when flags are given, because they usually hold a token. On failure, look at `journalctl -u elastic-agent` or run the command by hand.
 >
-> elastic_agent_user/elastic_agent_group default to root (unlike sibling src-install roles that default to a dedicated service account) — dedicated user creation (create_user.yml) only runs when explicitly set to a non-root pair.
+> A local archive (`elastic_agent_install_origin: local`) is not checked.
 >
-> Any pre-existing installation is uninstalled (tasks/uninstall.yml) before unpacking and re-running the official installer — this is a full reinstall, not an in-place binary swap.
+> Configuration files are readable by their owner only (0600) and hidden from `--diff`.
 >
-> elastic_agent_install_method only supports 'src' in the current implementation — the variable exists as a switch in tasks/install.yml but no alternative method (e.g. a package-repo based install) is implemented yet.
->
-> No re-run/idempotence guard on elastic_agent_config / elastic_agent_config_d templating itself beyond the normal template module idempotence — these always run (when non-empty) regardless of whether the binary install step actually executed.
->
-> Requires only ansible.builtin (stat, shell, uri, set_fact, include_tasks, file, package, copy, get_url, unarchive, template, service) — no external collection dependency, and meta/main.yml declares dependencies: [].
+> Files removed from `elastic_agent_config_d` are not deleted from the host.
 >
 
 ## Generated files layout
@@ -83,7 +89,7 @@ _elastic_agent_default_version and _elastic_agent_release_api_url (internal, var
 ```
 /usr/bin/elastic-agent
 {{ elastic_agent_config_path }}/elastic-agent.yml                 (when elastic_agent_config is non-empty)
-{{ elastic_agent_config_path }}/inputs.d/<name>.json              (one per elastic_agent_config_d entry)
+{{ elastic_agent_config_path }}/inputs.d/<name>.yml               (one per elastic_agent_config_d entry)
 /etc/systemd/system/elastic-agent.service
 /etc/systemd/system/elastic-agent.service.d/limits.conf           (when elastic_agent_disable_swap is true)
 /var/cache/ansible/<role_name>   (success run flag, when success_run_flag is true)
@@ -94,13 +100,13 @@ _elastic_agent_default_version and _elastic_agent_release_api_url (internal, var
 
 | Tag | Scope |
 |-----|-------|
-| `always` | Entire role (check.yml, OS vars loading, install.yml, success run flag) — no granular tags defined in this role. |
+| `always` | Entire role (check.yml, install.yml, success run flag) — no granular tags defined in this role. |
 
 ## Handlers
 
 | Handler | Description |
 |---------|--------------|
-| `Restart elastic-agent` | Restarts the elastic-agent systemd service — notified when elastic-agent.yml or an inputs.d/*.json file changes. |
+| `Restart elastic-agent` | Reloads systemd and restarts the service — notified when elastic-agent.yml, an inputs.d/*.yml file or the swap override changes. |
 
 ## Examples
 
@@ -114,8 +120,7 @@ Default behavior: install Elastic Agent 9.0.3 standalone, downloaded directly by
   gather_facts: true
   roles:
     - role: ansible-apps_elastic_agent # or lotusnoir.base.apps_elastic_agent
-vars: {}
-
+  vars: {}
 ```
 
 Install and enroll the agent into a Fleet server via install flags instead of a standalone elastic-agent.yml.
@@ -128,9 +133,8 @@ Install and enroll the agent into a Fleet server via install flags instead of a 
   gather_facts: true
   roles:
     - role: ansible-apps_elastic_agent # or lotusnoir.base.apps_elastic_agent
-vars:
+  vars:
     elastic_agent_install_flags: "--url=https://kibana.example.com:443 --enrollment-token=XXXXXXXXXXXXXXXXXXXX"
-
 ```
 
 Standalone configuration with a filestream input, an extra syslog input via config.d, and swap disabled for the service.
@@ -143,7 +147,7 @@ Standalone configuration with a filestream input, an extra syslog input via conf
   gather_facts: true
   roles:
     - role: ansible-apps_elastic_agent # or lotusnoir.base.apps_elastic_agent
-vars:
+  vars:
     elastic_agent_disable_swap: true
     elastic_agent_config: |
       inputs:
@@ -165,7 +169,6 @@ vars:
               format: auto
               protocol.udp:
                 path: "localhost:5142"
-
 ```
 
 Pin a specific version and download it via the Ansible controller first, then copy it to the target — useful when targets have no direct internet access.
@@ -178,7 +181,7 @@ Pin a specific version and download it via the Ansible controller first, then co
   gather_facts: true
   roles:
     - role: ansible-apps_elastic_agent # or lotusnoir.base.apps_elastic_agent
-vars:
+  vars:
     elastic_agent_version: "8.15.3"
     elastic_agent_dl_executor: localhost
 ```

@@ -1,5 +1,7 @@
 ---
 - name: "Restart conntrack_exporter"
-  ansible.builtin.service:
-    name: "conntrack_exporter"
-    state: "restarted"
+  ansible.builtin.systemd_service:
+    name: conntrack_exporter
+    state: restarted
+    daemon_reload: true
+  when: not ansible_check_mode  # the unit may not exist yet

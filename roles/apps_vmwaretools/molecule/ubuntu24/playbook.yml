@@ -12,8 +12,11 @@
           - '!all'
           - distribution
           - virtualization_type
+          - network
 
   tasks:
     - name: Include role
       ansible.builtin.include_role:
         name: ansible-apps_vmwaretools
+      vars:
+        ansible_virtualization_type: "VMware"

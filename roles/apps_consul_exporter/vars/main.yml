@@ -1,3 +1,20 @@
 ---
 _consul_exporter_default_version: '0.13.0'
 _consul_exporter_release_api_url: "https://api.github.com/repos/prometheus/consul_exporter/releases/latest"
+
+# Release to install. "latest" is the tag given by GitHub, or without answer the installed version, or the default one
+_consul_exporter_release: >-
+  {{ consul_exporter_version if consul_exporter_version != 'latest' or consul_exporter_install_origin == 'local'
+     else (__consul_exporter_latest.json.tag_name | default(_consul_exporter_installed_version, true) | default(_consul_exporter_default_version, true) | regex_replace('^v', '')) }}
+_consul_exporter_installed_version: >-
+  {{ (__consul_exporter_installed.stdout | default('') ~ __consul_exporter_installed.stderr | default('')) | regex_findall('version v?([0-9][^ ,]*)') | first | default('') }}
+
+_consul_exporter_arch_map:
+  x86_64: amd64
+  amd64: amd64
+  aarch64: arm64
+  arm64: arm64
+  armv7l: armv7
+  armv6l: armv6
+  i386: "386"
+  i686: "386"

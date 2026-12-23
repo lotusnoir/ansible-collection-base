@@ -1,130 +1,154 @@
 ---
 - name: "Get current version"
-  ansible.builtin.shell: |
-    set -o pipefail
-    {{ consul_agent_install_dir }}/consul --version | grep -oP 'Consul v\K[0-9.]+'
-  args:
-    executable: /bin/bash
+  ansible.builtin.command:
+    argv:
+      - "{{ consul_agent_install_dir }}/{{ consul_agent_bin_name }}"
+      - --version
   changed_when: false
+  failed_when: false
+  check_mode: false
   register: __installed_version
   when: __installed_bin.stat.exists
 
 - name: "Get latest tag"
   ansible.builtin.uri:
     url: "{{ _consul_agent_release_api_url }}"
-  failed_when: false
+  check_mode: false
   register: __github_latest
+  retries: 3
+  delay: 10
+  until: __github_latest is success
   when:
     - consul_agent_version == 'latest'
     - consul_agent_install_origin == "internet"
 
-- name: "Replace version fact to latest"
+# A dedicated fact: set_fact cannot override consul_agent_version when it comes from role or extra vars
+- name: "Set version to install"
   ansible.builtin.set_fact:
-    consul_agent_version: "{{ __github_latest.json.tag_name | replace('v', '') }}"
-  when:
-    - consul_agent_version == 'latest'
-    - consul_agent_install_origin == "internet"
+    __consul_agent_version: "{{ __github_latest.json.tag_name | regex_replace('^v', '') if __github_latest is not skipped else consul_agent_version }}"
 
+# Output is "Consul v2.0.2", followed by the revision and build date
 - name: "Install tasks"
-  when: not __installed_bin.stat.exists or
-      (__installed_version is defined and consul_agent_version not in __installed_version.stdout) or
-      consul_agent_install_force
+  when: consul_agent_install_force | bool or
+        (__installed_version.stdout | default('', true)).split()[1:2] != ['v' ~ __consul_agent_version]
+  vars:
+    __consul_agent_url: "{{ consul_agent_dl_url | replace('latest', __consul_agent_version) if consul_agent_version == 'latest' else consul_agent_dl_url }}"
+    __consul_agent_sum: >-
+      {{ consul_agent_checksum | replace('latest', __consul_agent_version) if consul_agent_version == 'latest' else consul_agent_checksum }}
+    __consul_agent_archive: "{{ __consul_agent_url | basename }}"
   block:
-    - name: "Create user"
-      ansible.builtin.include_tasks: create_user.yml
-      when: consul_agent_user != "root"
+    - name: "Installation pending (check mode)"
+      ansible.builtin.debug:
+        msg: "consul {{ __consul_agent_version }} would be installed"
+      changed_when: true
+      when: ansible_check_mode
 
-    - name: "Create dirs"
-      ansible.builtin.file:
-        path: "{{ item | safe | trim }}"
-        state: directory
-        owner: "{{ consul_agent_user }}"
-        group: "{{ consul_agent_group }}"
-        mode: "0755"
-      loop:
-        - "{{ consul_agent_data_dir }}"
-        - "{{ consul_agent_config_dir }}"
-        - "{{ consul_agent_temp_dir }}/{{ role_path | basename }}"
+    - name: "Download and install"
+      when: not ansible_check_mode
+      block:
+        - name: "Installing requirements"
+          ansible.builtin.package:
+            name:
+              - unzip
+            state: present
+          become: true
+          register: __pkg_result
+          retries: 12
+          delay: 10
+          until: __pkg_result is success
 
-    - name: "Installing requirements"
-      ansible.builtin.package:
-        name:
-          - unzip
-        state: present
-      become: true
-      register: __pkg_result
-      retries: 12
-      delay: 10
-      until: __pkg_result is success
+        - name: "Create temporary directory"
+          ansible.builtin.tempfile:
+            state: directory
+            path: "{{ consul_agent_temp_dir }}"
+            prefix: consul_agent_
+          register: __consul_agent_tmp
+          changed_when: false
 
-    - name: "Copy local binary"
-      ansible.builtin.copy:
-        src: "{{ consul_agent_local_files }}"
-        dest: "{{ consul_agent_temp_dir }}/{{ consul_agent_pkg_name }}"
-        mode: "0755"
-      when: consul_agent_install_origin == "local"
+        - name: "Copy local archive"
+          ansible.builtin.copy:
+            src: "{{ consul_agent_local_files }}"
+            dest: "{{ __consul_agent_tmp.path }}/{{ __consul_agent_archive }}"
+            mode: "0600"
+          changed_when: false
+          when: consul_agent_install_origin == "local"
 
-    - name: "Download binary by host"
-      ansible.builtin.get_url:
-        url: "{{ consul_agent_dl_url }}"
-        dest: "{{ consul_agent_temp_dir }}/{{ consul_agent_pkg_name }}"
-        timeout: 60
-        mode: "0644"
-      become: true
-      register: __pkg_result
-      retries: 12
-      delay: 10
-      until: __pkg_result is success
-      when:
-        - consul_agent_install_origin == "internet"
-        - consul_agent_dl_executor == "host"
+        - name: "Download archive by host"
+          ansible.builtin.get_url:
+            url: "{{ __consul_agent_url }}"
+            checksum: "{{ __consul_agent_sum | default(omit, true) }}"
+            dest: "{{ __consul_agent_tmp.path }}/{{ __consul_agent_archive }}"
+            timeout: 60
+            mode: "0600"
+          become: true
+          register: __pkg_result
+          retries: 12
+          delay: 10
+          until: __pkg_result is success
+          changed_when: false
+          when:
+            - consul_agent_install_origin == "internet"
+            - consul_agent_dl_executor == "host"
 
-    - name: "Download binary by localhost"
-      ansible.builtin.get_url:
-        url: "{{ consul_agent_dl_url }}"
-        dest: "{{ consul_agent_temp_dir }}/{{ consul_agent_pkg_name }}"
-        timeout: 60
-        mode: "0644"
-      delegate_to: localhost
-      register: __pkg_result
-      retries: 12
-      delay: 10
-      until: __pkg_result is success
-      when:
-        - consul_agent_install_origin == "internet"
-        - consul_agent_dl_executor == "localhost"
+        # Kept on the controller: shared by all hosts
+        - name: "Download archive by localhost"
+          ansible.builtin.get_url:
+            url: "{{ __consul_agent_url }}"
+            checksum: "{{ __consul_agent_sum | default(omit, true) }}"
+            dest: "{{ consul_agent_temp_dir }}/{{ __consul_agent_archive }}"
+            timeout: 60
+            mode: "0644"
+          delegate_to: localhost
+          become: false
+          register: __pkg_result
+          retries: 12
+          delay: 10
+          until: __pkg_result is success
+          changed_when: false
+          when:
+            - consul_agent_install_origin == "internet"
+            - consul_agent_dl_executor == "localhost"
 
-    - name: "Copy local binary"
-      ansible.builtin.copy:
-        src: "{{ consul_agent_temp_dir }}/{{ consul_agent_pkg_name }}"
-        dest: "{{ consul_agent_temp_dir }}/{{ consul_agent_pkg_name }}"
-        mode: "0755"
-      when:
-        - consul_agent_install_origin == "internet"
-        - consul_agent_dl_executor == "localhost"
+        - name: "Copy archive downloaded by localhost"
+          ansible.builtin.copy:
+            src: "{{ consul_agent_temp_dir }}/{{ __consul_agent_archive }}"
+            dest: "{{ __consul_agent_tmp.path }}/{{ __consul_agent_archive }}"
+            mode: "0600"
+          changed_when: false
+          when:
+            - consul_agent_install_origin == "internet"
+            - consul_agent_dl_executor == "localhost"
 
-    - name: "Unarchive"
-      ansible.builtin.unarchive:
-        src: "{{ consul_agent_temp_dir }}/{{ consul_agent_pkg_name }}"
-        dest: "{{ consul_agent_temp_dir }}/{{ role_path | basename }}"
-        remote_src: true
-        mode: "0644"
+        - name: "Unarchive"
+          ansible.builtin.unarchive:
+            src: "{{ __consul_agent_tmp.path }}/{{ __consul_agent_archive }}"
+            dest: "{{ __consul_agent_tmp.path }}"
+            remote_src: true
+          changed_when: false
 
-    - name: "Install binary"
-      ansible.builtin.copy:
-        src: "{{ consul_agent_temp_dir }}/{{ role_path | basename }}/consul"
-        dest: "{{ consul_agent_install_dir }}/{{ consul_agent_bin_name }}"
-        remote_src: true
-        owner: "root"
-        group: "{{ consul_agent_group }}"
-        mode: "0755"
-      notify: Restart consul-agent
+        - name: "Install binary"
+          ansible.builtin.copy:
+            src: "{{ __consul_agent_tmp.path }}/consul"
+            dest: "{{ consul_agent_install_dir }}/{{ consul_agent_bin_name }}"
+            remote_src: true
+            owner: "root"
+            group: "{{ consul_agent_group }}"
+            mode: "0755"
+          notify: Restart consul-agent
 
-    - name: "Create symlink to current version"
-      ansible.builtin.file:
-        src: "{{ consul_agent_install_dir }}/{{ consul_agent_bin_name }}"
-        dest: "{{ consul_agent_symlink_name }}"
-        state: link
-        force: true
-      notify: Restart consul-agent
-      when: consul_agent_symlink_name is defined and (consul_agent_symlink_name | length > 0 or consul_agent_symlink_name != consul_agent_bin_name)
+      always:
+        - name: "Remove temporary directory"
+          ansible.builtin.file:
+            path: "{{ __consul_agent_tmp.path }}"
+            state: absent
+          changed_when: false
+          when: __consul_agent_tmp.path is defined
+
+- name: "Create symlink to current version"
+  ansible.builtin.file:
+    src: "{{ consul_agent_install_dir }}/{{ consul_agent_bin_name }}"
+    dest: "{{ consul_agent_install_dir }}/{{ consul_agent_symlink_name }}"
+    state: link
+    force: true
+  notify: Restart consul-agent
+  when: consul_agent_symlink_name | default('', true) not in ['', consul_agent_bin_name]

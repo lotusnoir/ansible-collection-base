@@ -1,8 +1,4 @@
 ---
-- name: Reset ufw
-  community.general.ufw:
-    state: reset
-
 - name: Reload ufw
   community.general.ufw:
     state: reloaded
